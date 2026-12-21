@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Glock 19 / AR-15 AR 射擊（完整打靶 + PeerJS 雙人對戰版）</title>
+  <title>Glock 19 / AR-15 / 投擲物 AR 射擊（完整打靶 + PeerJS 雙人對戰版）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #0f1419; color: #fff; font-family: system-ui, -apple-system, sans-serif; touch-action: none; }
@@ -35,6 +35,7 @@
     }
     .btn.active { background: #0284c7; border-color: #38bdf8; }
     .btn.connected { background: #16a34a; border-color: #4ade80; }
+    .btn.warn { background: #b45309; border-color: #fbbf24; }
 
     #status-msg {
       position: fixed; top: 88px; left: 50%; transform: translateX(-50%);
@@ -67,6 +68,12 @@
       opacity: 0; transition: opacity 0.18s ease-out;
     }
 
+    #stun-flash {
+      position: fixed; inset: 0; z-index: 16; pointer-events: none;
+      background: #ffffff;
+      opacity: 0;
+    }
+
     #pvp-modal {
       position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,0.65);
       display: none; align-items: center; justify-content: center; padding: 16px;
@@ -86,17 +93,39 @@
 
     .hud-bottom {
       position: fixed; bottom: env(safe-area-inset-bottom, 16px); left: 14px; right: 14px;
-      z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      z-index: 10; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
       pointer-events: none;
     }
-    .hud-bottom .btn { pointer-events: auto; padding: 13px 18px; border-radius: 14px; font-size: 14px; }
+    .hud-bottom .btn { pointer-events: auto; padding: 13px 18px; border-radius: 14px; font-size: 14px; user-select: none; }
+    .fire-stack {
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+      pointer-events: auto;
+    }
+    #btn-firemode {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 11px; font-size: 12px;
+      background: rgba(24, 32, 44, 0.9); border: 1px solid rgba(255,255,255,0.25);
+      box-shadow: 0 3px 12px rgba(0,0,0,0.45);
+    }
+    #btn-firemode.warn {
+      background: rgba(146, 64, 14, 0.94); border-color: #fbbf24;
+    }
+    #btn-firemode svg { width: 22px; height: 22px; flex-shrink: 0; }
+    .selector-needle {
+      transform-origin: 12px 14px;
+      transform: rotate(-35deg);
+      transition: transform 0.16s ease-out;
+    }
+    #btn-firemode.warn .selector-needle {
+      transform: rotate(35deg);
+    }
     #btn-fire {
       background: #dc2626; border-color: #f87171; min-width: 106px;
       box-shadow: 0 4px 18px rgba(220,38,38,0.45);
     }
     #btn-fire:active { transform: scale(0.95); }
     .tip {
-      position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 124px; left: 50%; transform: translateX(-50%);
       z-index: 9; font-size: 11px; color: rgba(255,255,255,0.68); pointer-events: none;
       text-shadow: 0 1px 4px #000; white-space: nowrap;
     }
@@ -108,6 +137,7 @@
   <canvas id="fx-canvas"></canvas>
   <div id="hit-marker"></div>
   <div id="damage-flash"></div>
+  <div id="stun-flash"></div>
 
   <div class="hud-top">
     <div class="panel stats">
@@ -145,7 +175,22 @@
   <div class="hud-bottom">
     <button id="btn-reload" class="btn">換彈匣</button>
     <button id="btn-ads" class="btn">舉槍 ADS</button>
-    <button id="btn-fire" class="btn">射擊</button>
+    <div class="fire-stack">
+      <button id="btn-firemode" class="btn" title="Fire Selector">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="14" r="7.5" stroke="rgba(255,255,255,0.45)" stroke-width="1.6" />
+          <line x1="6.5" y1="8.5" x2="8.8" y2="10.8" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" />
+          <line x1="12" y1="5" x2="12" y2="8.2" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" />
+          <line x1="17.5" y1="8.5" x2="15.2" y2="10.8" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" />
+          <g class="selector-needle">
+            <line x1="12" y1="14" x2="12" y2="7.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="12" cy="14" r="2.2" fill="#ef4444" />
+          </g>
+        </svg>
+        <span id="firemode-label">單發</span>
+      </button>
+      <button id="btn-fire" class="btn">射擊</button>
+    </div>
   </div>
 
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -157,7 +202,7 @@
     let lang = 'zh';
     const I18N = {
       zh: {
-        title: 'Glock 19 / AR-15 AR 射擊（完整打靶 + PeerJS 雙人對戰版）',
+        title: 'Glock 19 / AR-15 / 投擲物 AR 射擊（完整打靶 + PeerJS 雙人對戰版）',
         langBtn: 'EN',
         weaponLbl: '武器：',
         ammoLbl: '彈藥：',
@@ -169,8 +214,12 @@
         pvpConnected: '(已連線)',
         btnPvp: '連線對戰',
         btnPvpConnected: '已連線',
-        switchToAR: '切 AR-15',
-        switchToGlock: '切 Glock 19',
+        nextToAR: '切 AR-15',
+        nextToFrag: '切手榴彈',
+        nextToFlash: '切閃光彈',
+        nextToGlock: '切 Glock 19',
+        semiMode: '單發',
+        autoMode: '連發',
         eotechOn: 'EOTech 開',
         eotechOff: 'EOTech 關',
         arOff: '開啟 AR',
@@ -178,8 +227,10 @@
         detect: '生物/車輛',
         gyro: '體感',
         reload: '換彈匣',
+        restock: '補投擲物',
         ads: '舉槍 ADS',
         fire: '射擊',
+        throwBtn: '投擲 (3s)',
         modalTitle: '雙人 PeerJS 對戰連線',
         roomPlaceholder: '輸入4碼房號',
         host: '建立房間',
@@ -192,6 +243,7 @@
         joinFail: (t) => `加入失敗：${t}`,
         connectedMsg: '對戰連線成功！',
         hitBy: (w, d) => `被 ${w} 擊中！-${d} HP`,
+        flashedByEnemy: '遭到閃光彈致盲！',
         youDied: '你已陣亡！2 秒後自動復活',
         respawned: '已復活',
         enemyDown: '擊倒對手！',
@@ -202,7 +254,13 @@
         ejectMag: '退彈匣…',
         insertMag: '插入新彈匣…',
         racked: '上膛完成',
+        restockedMsg: '手榴彈與閃光彈已補滿',
         emptyMag: '空倉掛機，請按換彈匣',
+        noGrenade: '投擲物已用完，請按補投擲物',
+        threwFrag: '丟出手榴彈！3 秒後引爆',
+        threwFlash: '丟出閃光彈！3 秒後引爆',
+        fragBoom: '轟！破片手榴彈引爆',
+        flashBoom: '閃光彈引爆！',
         hitEnemy: (d) => `命中對手！-${d}`,
         hitEntity: (cls) => `命中 ${cls}！`,
         hitVehicle: (cls, id, hp) => `擊中 ${cls} #${id}（耐久 ${hp}）`,
@@ -215,10 +273,12 @@
         camErr: (e) => `無法開啟相機：${e}`,
         gyroDenied: '體感權限被拒',
         gyroErr: '無法取得體感權限',
-        gyroOn: '體感瞄準已開啟'
+        gyroOn: '體感瞄準已開啟',
+        fragName: 'M67 破片手榴彈',
+        flashName: 'M84 閃光彈'
       },
       en: {
-        title: 'Glock 19 / AR-15 AR Shooter (Targets + PeerJS 2P PvP)',
+        title: 'Glock 19 / AR-15 / Grenades AR Shooter (Targets + PeerJS 2P PvP)',
         langBtn: '中文',
         weaponLbl: 'Weapon: ',
         ammoLbl: 'Ammo: ',
@@ -230,8 +290,12 @@
         pvpConnected: '(Connected)',
         btnPvp: 'PvP',
         btnPvpConnected: 'Connected',
-        switchToAR: 'To AR-15',
-        switchToGlock: 'To Glock 19',
+        nextToAR: 'To AR-15',
+        nextToFrag: 'To Frag',
+        nextToFlash: 'To Flash',
+        nextToGlock: 'To Glock 19',
+        semiMode: 'SEMI',
+        autoMode: 'AUTO',
         eotechOn: 'EOTech ON',
         eotechOff: 'EOTech OFF',
         arOff: 'Start AR',
@@ -239,8 +303,10 @@
         detect: 'AI Detect',
         gyro: 'Gyro',
         reload: 'Reload',
+        restock: 'Restock',
         ads: 'ADS',
         fire: 'FIRE',
+        throwBtn: 'THROW (3s)',
         modalTitle: '2P PeerJS PvP Match',
         roomPlaceholder: 'Enter 4-digit code',
         host: 'Host',
@@ -253,6 +319,7 @@
         joinFail: (t) => `Join failed: ${t}`,
         connectedMsg: 'PvP Connected!',
         hitBy: (w, d) => `Hit by ${w}! -${d} HP`,
+        flashedByEnemy: 'Blinded by Flashbang!',
         youDied: 'Eliminated! Respawning in 2s',
         respawned: 'Respawned',
         enemyDown: 'Opponent Eliminated!',
@@ -263,7 +330,13 @@
         ejectMag: 'Ejecting mag...',
         insertMag: 'Inserting mag...',
         racked: 'Slide racked',
+        restockedMsg: 'Grenades restocked',
         emptyMag: 'Empty! Press Reload',
+        noGrenade: 'Out of grenades! Press Restock',
+        threwFrag: 'Frag out! Detonating in 3s',
+        threwFlash: 'Flashbang out! Detonating in 3s',
+        fragBoom: 'BOOM! Frag detonated',
+        flashBoom: 'Flashbang detonated!',
         hitEnemy: (d) => `Hit opponent! -${d}`,
         hitEntity: (cls) => `Hit ${cls}!`,
         hitVehicle: (cls, id, hp) => `Hit ${cls} #${id} (HP ${hp})`,
@@ -276,7 +349,9 @@
         camErr: (e) => `Camera error: ${e}`,
         gyroDenied: 'Gyro permission denied',
         gyroErr: 'Gyro permission unavailable',
-        gyroOn: 'Gyro aiming ON'
+        gyroOn: 'Gyro aiming ON',
+        fragName: 'M67 Frag Grenade',
+        flashName: 'M84 Flashbang'
       }
     };
     function t() { return I18N[lang]; }
@@ -303,6 +378,7 @@
     const statusEl = document.getElementById('status-msg');
     const hitMarkerEl = document.getElementById('hit-marker');
     const damageFlashEl = document.getElementById('damage-flash');
+    const stunFlashEl = document.getElementById('stun-flash');
 
     const btnPvp = document.getElementById('btn-pvp');
     const pvpModal = document.getElementById('pvp-modal');
@@ -312,6 +388,8 @@
     const btnCloseModal = document.getElementById('btn-close-modal');
 
     const btnWeapon = document.getElementById('btn-weapon');
+    const btnFireMode = document.getElementById('btn-firemode');
+    const fireModeLabel = document.getElementById('firemode-label');
     const btnOptic = document.getElementById('btn-optic');
     const btnAR = document.getElementById('btn-ar');
     const btnDetect = document.getElementById('btn-detect');
@@ -319,40 +397,6 @@
     const btnADS = document.getElementById('btn-ads');
     const btnReload = document.getElementById('btn-reload');
     const btnFire = document.getElementById('btn-fire');
-
-    function applyLanguage() {
-      const tr = t();
-      document.title = tr.title;
-      document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
-      btnLang.textContent = tr.langBtn;
-      lblWeapon.textContent = tr.weaponLbl;
-      lblAmmo.textContent = tr.ammoLbl;
-      lblHits.textContent = tr.hitsLbl;
-      btnPvp.textContent = (conn && conn.open) ? tr.btnPvpConnected : tr.btnPvp;
-      btnAR.textContent = arActive ? tr.arOn : tr.arOff;
-      btnDetect.textContent = tr.detect;
-      btnGyro.textContent = tr.gyro;
-      btnReload.textContent = tr.reload;
-      btnADS.textContent = tr.ads;
-      btnFire.textContent = tr.fire;
-      btnOptic.textContent = eotechEnabled ? tr.eotechOn : tr.eotechOff;
-      modalTitle.textContent = tr.modalTitle;
-      roomCodeInput.placeholder = tr.roomPlaceholder;
-      btnHost.textContent = tr.host;
-      btnJoin.textContent = tr.join;
-      btnCloseModal.textContent = tr.cancel;
-      tipText.textContent = tr.tip;
-
-      if (conn && conn.open) pvpStateEl.textContent = tr.pvpConnected;
-      else pvpStateEl.textContent = tr.pvpDisconnected;
-
-      updateWeaponUI();
-    }
-
-    btnLang.addEventListener('click', () => {
-      lang = lang === 'zh' ? 'en' : 'zh';
-      applyLanguage();
-    });
 
     function resizeFx() {
       fxCanvas.width = window.innerWidth;
@@ -373,7 +417,15 @@
       triggerHitMarker._t = setTimeout(() => hitMarkerEl.classList.remove('show'), 140);
     }
 
-    // --- 玩家血量與 PeerJS 連線（不限 Wi-Fi / 區網，4G/5G 皆可） ---
+    // --- 閃光彈致盲效果 ---
+    let stunAlpha = 0;
+    function triggerFlashbangStun(intensity = 1.0) {
+      stunAlpha = Math.min(1.0, Math.max(stunAlpha, intensity));
+      playFlashbangSound(intensity);
+      if (navigator.vibrate) navigator.vibrate([120, 50, 200]);
+    }
+
+    // --- 玩家血量與 PeerJS 連線 ---
     let playerHp = 100;
     let invulnTimer = 0;
     let peer = null;
@@ -387,7 +439,7 @@
 
     function onReceiveHit(dmg, weapon) {
       if (invulnTimer > 0) return;
-      invulnTimer = 0.15;
+      invulnTimer = 0.12;
       playerHp = Math.max(0, playerHp - dmg);
       updateHpUI();
       damageFlashEl.style.opacity = '1';
@@ -414,7 +466,10 @@
       conn.on('data', (data) => {
         if (!data || !data.type) return;
         if (data.type === 'HIT') onReceiveHit(data.dmg || 20, data.weapon || 'gun');
-        else if (data.type === 'DEAD') showStatus(t().enemyDown, 2200);
+        else if (data.type === 'FLASH') {
+          triggerFlashbangStun(1.0);
+          showStatus(t().flashedByEnemy, 1800);
+        } else if (data.type === 'DEAD') showStatus(t().enemyDown, 2200);
       });
       conn.on('close', () => {
         pvpStateEl.textContent = t().pvpClosed;
@@ -449,18 +504,20 @@
       peer.on('error', (err) => showStatus(t().joinFail(err.type), 2500));
     });
 
-    // --- 狀態 ---
-    const WEAPON = { GLOCK: 'glock', AR15: 'ar15' };
+    // --- 武器狀態（Glock 19 / AR-15 單連發 / 手榴彈 / 閃光彈） ---
+    const WEAPON = { GLOCK: 'glock', AR15: 'ar15', FRAG: 'frag', FLASH: 'flash' };
+    const WEAPON_ORDER = [WEAPON.GLOCK, WEAPON.AR15, WEAPON.FRAG, WEAPON.FLASH];
     let currentWeapon = WEAPON.GLOCK;
+    let arAutoMode = false; // false = 單發, true = 連發
     let eotechEnabled = true;
-    let ammoMap = { glock: 15, ar15: 30 };
-    const maxAmmoMap = { glock: 15, ar15: 30 };
+    let ammoMap = { glock: 15, ar15: 30, frag: 3, flash: 3 };
+    const maxAmmoMap = { glock: 15, ar15: 30, frag: 3, flash: 3 };
     let score = 0;
 
     let isADS = false, arActive = false, gyroActive = false, detectActive = false;
     let yaw = 0, pitch = 0;
     let gyroYaw = 0, gyroPitch = 0, gyroBaseAlpha = null, gyroBaseBeta = null;
-    let recoilKick = 0, slideBack = 0, muzzleFlashTimer = 0, screenShake = 0;
+    let recoilKick = 0, slideBack = 0, muzzleFlashTimer = 0, screenShake = 0, throwAnimTimer = 0;
     let reloadState = 'idle', reloadTimer = 0;
     const MARK_MAX_LIFE = 60.0;
 
@@ -493,6 +550,44 @@
       osc.type = 'triangle'; osc.frequency.setValueAtTime(isRifle ? 150 : 190, now); osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
       oGain.gain.setValueAtTime(isRifle ? 0.85 : 0.65, now); oGain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
       osc.connect(oGain); oGain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.13);
+    }
+
+    function playThrowWhoosh() {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const pin = audioCtx.createOscillator(); const pg = audioCtx.createGain();
+      pin.type = 'sine'; pin.frequency.setValueAtTime(3600, now); pin.frequency.exponentialRampToValueAtTime(2200, now + 0.05);
+      pg.gain.setValueAtTime(0.32, now); pg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      pin.connect(pg); pg.connect(audioCtx.destination); pin.start(now); pin.stop(now + 0.07);
+
+      const dur = 0.22;
+      const size = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < size; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / size) * Math.PI);
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(420, now + 0.04); bp.frequency.exponentialRampToValueAtTime(1100, now + 0.04 + dur);
+      const g = audioCtx.createGain(); g.gain.setValueAtTime(0.35, now + 0.04); g.gain.exponentialRampToValueAtTime(0.001, now + 0.04 + dur);
+      src.connect(bp); bp.connect(g); g.connect(audioCtx.destination); src.start(now + 0.04);
+    }
+
+    function playFlashbangSound(intensity = 1.0) {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const size = Math.floor(audioCtx.sampleRate * 0.45);
+      const buf = audioCtx.createBuffer(1, size, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < size; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (size * 0.14));
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const g = audioCtx.createGain(); g.gain.setValueAtTime(0.95 * intensity, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      src.connect(g); g.connect(audioCtx.destination); src.start(now);
+
+      const ring = audioCtx.createOscillator(); const rg = audioCtx.createGain();
+      ring.type = 'sine'; ring.frequency.setValueAtTime(3250, now);
+      rg.gain.setValueAtTime(0.28 * intensity, now);
+      rg.gain.exponentialRampToValueAtTime(0.0008, now + 2.6);
+      ring.connect(rg); rg.connect(audioCtx.destination); ring.start(now); ring.stop(now + 2.65);
     }
 
     function playSteelPing(loud = false) {
@@ -649,12 +744,14 @@
       if (bulletHoles.length > maxBulletHoles) { const old = bulletHoles.shift(); old.parent.remove(old.mesh); }
     }
 
-    // --- 材質與擬真槍械模型 ---
+    // --- 材質與擬真武器模型 ---
     const matPolymer = new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.78, metalness: 0.08 });
     const matSlide = new THREE.MeshStandardMaterial({ color: 0x333b46, roughness: 0.28, metalness: 0.82 });
     const matMetalDark = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.34, metalness: 0.76 });
     const matOptic = new THREE.MeshStandardMaterial({ color: 0x0d1014, roughness: 0.38, metalness: 0.68 });
     const matBrass = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.22, metalness: 0.92 });
+    const matFragGreen = new THREE.MeshStandardMaterial({ color: 0x3f5438, roughness: 0.55, metalness: 0.35 });
+    const matFlashBody = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.35, metalness: 0.75 });
 
     function makeDotTexture(isHolo) {
       const c = document.createElement('canvas'); c.width = 128; c.height = 128;
@@ -736,9 +833,45 @@
     eotechGroup.add(eoBase, eoHoodTop, eoHoodL, eoHoodR, eoGlass, eoReticle);
     ar15Group.add(eotechGroup);
 
+    // 3. M67 破片手榴彈手持模型
+    function buildFragMesh() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 16), matFragGreen);
+      const fuze = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.022, 12), matBrass);
+      fuze.position.y = 0.038;
+      const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.056, 0.004), matSlide);
+      spoon.position.set(0.024, 0.016, 0); spoon.rotation.z = -0.32;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.002, 8, 16), matSlide);
+      ring.position.set(-0.016, 0.042, 0);
+      g.add(body, fuze, spoon, ring);
+      return g;
+    }
+    const fragHoldGroup = buildFragMesh();
+    fragHoldGroup.visible = false;
+    gunPivot.add(fragHoldGroup);
+
+    // 4. M84 閃光彈手持模型
+    function buildFlashMesh() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.095, 16), matFlashBody);
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 16), matOptic); topCap.position.y = 0.045;
+      const botCap = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 16), matOptic); botCap.position.y = -0.045;
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.0226, 0.0226, 0.016, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      stripe.position.y = 0.015;
+      const spoon = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.068, 0.004), matBrass);
+      spoon.position.set(0.025, 0.012, 0); spoon.rotation.z = -0.14;
+      g.add(body, topCap, botCap, stripe, spoon);
+      return g;
+    }
+    const flashHoldGroup = buildFlashMesh();
+    flashHoldGroup.visible = false;
+    gunPivot.add(flashHoldGroup);
+
     const poses = {
       glock: { hip: new THREE.Vector3(0.16, -0.22, -0.44), ads: new THREE.Vector3(0.0, -rWinY, -0.28) },
-      ar15: { hip: new THREE.Vector3(0.16, -0.20, -0.46), ads: new THREE.Vector3(0.0, -eoY, -0.24) }
+      ar15: { hip: new THREE.Vector3(0.16, -0.20, -0.46), ads: new THREE.Vector3(0.0, -eoY, -0.24) },
+      frag: { hip: new THREE.Vector3(0.17, -0.17, -0.36), ads: new THREE.Vector3(0.10, -0.12, -0.32) },
+      flash: { hip: new THREE.Vector3(0.17, -0.17, -0.36), ads: new THREE.Vector3(0.10, -0.12, -0.32) }
     };
     gunPivot.position.copy(poses.glock.hip);
 
@@ -787,7 +920,7 @@
       scene.add(group); impactEffects.push({ group, ring, sparks, life: 0.36, maxLife: 0.36 });
     }
 
-    // --- 血霧與傷口 + AR 獨立車輛追蹤 ---
+    // --- 血霧與傷口 + AR 獨立車輛追蹤（含汽車/機車/卡車/公車） ---
     const bloodParticles = [], trackedWounds = [], trackedVehicles = [], arVehicleFires = [], firePlumes = [], smokeClouds = [];
     let cocoModel = null, lastDetections = [], nextTrackId = 1, flashOverlayAlpha = 0;
     const livingClasses = new Set(['person', 'dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'bear', 'zebra', 'giraffe']);
@@ -806,6 +939,15 @@
       bloodParticles.push({ x: x + (Math.random() - 0.5) * 6, y: y + 2, vx: (Math.random() - 0.5) * 0.4, vy: 1.2 + Math.random() * 1.4, r: 1.6 + Math.random() * 2.2, drag: 0.99, alpha: 0.88, life: 0.65 + Math.random() * 0.35, maxLife: 1.0, color: '138, 12, 22' });
     }
 
+    function addTrackedWound(cls, sx, sy, boxX, boxY, boxW, boxH) {
+      const rx = boxW > 0 ? (sx - boxX) / Math.max(1, boxW) : 0.5;
+      const ry = boxH > 0 ? (sy - boxY) / Math.max(1, boxH) : 0.5;
+      let existing = trackedWounds.find(w => w.cls === cls && Math.hypot(w.screenX - sx, w.screenY - sy) < 180);
+      const nextHits = existing ? existing.hits + 1 : 1;
+      if (existing) { existing.hits = nextHits; existing.life = MARK_MAX_LIFE; existing.lostTimer = 0; }
+      trackedWounds.push({ cls, rx, ry, hits: nextHits, dripTimer: 0, screenX: sx, screenY: sy, life: MARK_MAX_LIFE, lostTimer: 0 });
+    }
+
     function matchOrCreateVehicleTrack(cls, x, y, w, h) {
       const cx = x + w * 0.5, cy = y + h * 0.5;
       let best = null, bestDist = Math.max(w, h) * 0.65 + 90;
@@ -819,18 +961,116 @@
       trackedVehicles.push(created); return created;
     }
 
-    function triggerRealisticExplosion(cx, cy, box) {
-      screenShake = 0.055; flashOverlayAlpha = 0.52; playExplosionSound();
-      showStatus(t().exploded(box.cls), 1800);
-      for (let i = 0; i < 42; i++) {
-        const ang = Math.random() * Math.PI * 2, spd = 2.5 + Math.random() * 13.5;
-        firePlumes.push({ x: cx + (Math.random() - 0.5) * box.w * 0.25, y: cy + (Math.random() - 0.5) * box.h * 0.25, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.2, angle: ang, len: 14 + Math.random() * 34, wid: 4 + Math.random() * 9, life: 0.24 + Math.random() * 0.34, maxLife: 0.58 });
+    function triggerRealisticExplosion(cx, cy, box, withFireTrack = true) {
+      screenShake = 0.065; flashOverlayAlpha = 0.58; playExplosionSound();
+      if (withFireTrack && box) showStatus(t().exploded(box.cls), 1800);
+      const w = box ? box.w : 120, h = box ? box.h : 120;
+      for (let i = 0; i < 46; i++) {
+        const ang = Math.random() * Math.PI * 2, spd = 2.5 + Math.random() * 14.5;
+        firePlumes.push({ x: cx + (Math.random() - 0.5) * w * 0.25, y: cy + (Math.random() - 0.5) * h * 0.25, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.4, angle: ang, len: 16 + Math.random() * 36, wid: 5 + Math.random() * 10, life: 0.26 + Math.random() * 0.36, maxLife: 0.62 });
       }
-      for (let i = 0; i < 24; i++) {
-        const ang = Math.random() * Math.PI * 2, spd = 1.2 + Math.random() * 5.2;
-        smokeClouds.push({ x: cx + (Math.random() - 0.5) * box.w * 0.35, y: cy + (Math.random() - 0.5) * box.h * 0.25, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.8, r: 18 + Math.random() * 32, grow: 22 + Math.random() * 28, rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 1.6, life: 1.1 + Math.random() * 1.2, maxLife: 2.3 });
+      for (let i = 0; i < 26; i++) {
+        const ang = Math.random() * Math.PI * 2, spd = 1.2 + Math.random() * 5.5;
+        smokeClouds.push({ x: cx + (Math.random() - 0.5) * w * 0.35, y: cy + (Math.random() - 0.5) * h * 0.25, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.9, r: 20 + Math.random() * 34, grow: 24 + Math.random() * 28, rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 1.6, life: 1.1 + Math.random() * 1.2, maxLife: 2.3 });
       }
-      arVehicleFires.push({ trackId: box.trackId, cls: box.cls, x: box.x, y: box.y, w: box.w, h: box.h, burnLife: MARK_MAX_LIFE, lostTimer: 0, emitTimer: 0 });
+      if (withFireTrack && box) {
+        arVehicleFires.push({ trackId: box.trackId, cls: box.cls, x: box.x, y: box.y, w: box.w, h: box.h, burnLife: MARK_MAX_LIFE, lostTimer: 0, emitTimer: 0 });
+      }
+    }
+
+    // --- 投擲物（手榴彈 / 閃光彈 3 秒引信） ---
+    const activeGrenades = [];
+    function throwGrenade(type) {
+      playThrowWhoosh();
+      throwAnimTimer = 0.24;
+      const mesh = type === WEAPON.FRAG ? buildFragMesh() : buildFlashMesh();
+      mesh.scale.setScalar(1.35);
+
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
+
+      mesh.position.copy(camera.position).addScaledVector(forward, 0.45).addScaledVector(right, 0.14).addScaledVector(up, -0.1);
+      scene.add(mesh);
+
+      const vel = forward.clone().multiplyScalar(8.5).add(new THREE.Vector3(0, 3.4, 0));
+      activeGrenades.push({
+        type,
+        mesh,
+        vel,
+        rotVel: new THREE.Vector3(9 + Math.random() * 5, 7 + Math.random() * 5, 8),
+        fuse: 3.0
+      });
+      showStatus(type === WEAPON.FRAG ? t().threwFrag : t().threwFlash, 1400);
+    }
+
+    function detonateGrenade(g) {
+      const worldPos = g.mesh.position.clone();
+      const proj = worldPos.clone().project(camera);
+      const inFront = proj.z < 1.0;
+      const sx = inFront ? (proj.x * 0.5 + 0.5) * fxCanvas.width : fxCanvas.width * 0.5;
+      const sy = inFront ? (-proj.y * 0.5 + 0.5) * fxCanvas.height : fxCanvas.height * 0.55;
+
+      if (g.type === WEAPON.FRAG) {
+        triggerRealisticExplosion(sx, sy, { w: 160, h: 160 }, false);
+        spawnImpactEffect(worldPos, new THREE.Vector3(0, 1, 0), true);
+        if (navigator.vibrate) navigator.vibrate([120, 40, 140]);
+        showStatus(t().fragBoom, 1500);
+
+        let hitAny = false;
+        for (const pop of poppers) {
+          if (!pop.userData.isDown && pop.position.distanceTo(worldPos) < 4.5) {
+            pop.userData.isDown = true; pop.userData.targetAngle = -Math.PI / 2; pop.userData.wasOutOfView = false;
+            score++; hitAny = true;
+          }
+        }
+        if (poppers.every(p => p.userData.isDown)) allPoppersDownTimer = 0.9;
+        for (const tg of targets) {
+          if (tg.position.distanceTo(worldPos) < 4.5) {
+            tg.userData.hitCooldown = 0.35; score++; hitAny = true;
+          }
+        }
+
+        // AR 偵測範圍傷害：生物流血＋傷口；汽車/機車/卡車/公車爆炸起火
+        if (arActive && detectActive && lastDetections.length > 0 && inFront) {
+          const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
+          const sw = fxCanvas.width, sh = fxCanvas.height;
+          const scale = Math.max(sw / vw, sh / vh);
+          const offsetX = (sw - vw * scale) / 2, offsetY = (sh - vh * scale) / 2;
+          for (const d of lastDetections) {
+            const [bx, by, bw, bh] = d.bbox;
+            const rx = bx * scale + offsetX;
+            const ry = by * scale + offsetY;
+            const rw = bw * scale;
+            const rh = bh * scale;
+            const dcx = rx + rw * 0.5;
+            const dcy = ry + rh * 0.5;
+            if (Math.hypot(dcx - sx, dcy - sy) < 300) {
+              score++; hitAny = true;
+              if (livingClasses.has(d.class)) {
+                spawnBloodMist(dcx, dcy, 150);
+                addTrackedWound(d.class, dcx, dcy, rx, ry, rw, rh);
+                if (d.class === 'person' && conn && conn.open) {
+                  conn.send({ type: 'HIT', dmg: 85, weapon: 'M67 Frag' });
+                }
+              } else if (vehicleClasses.has(d.class)) {
+                const tv = matchOrCreateVehicleTrack(d.class, rx, ry, rw, rh);
+                tv.hp = 0;
+                tv.exploded = true;
+                triggerRealisticExplosion(dcx, dcy, { trackId: tv.id, cls: tv.cls, x: tv.x, y: tv.y, w: tv.w, h: tv.h }, true);
+              }
+            }
+          }
+        }
+        if (hitAny) { scoreEl.textContent = score; triggerHitMarker(); }
+      } else {
+        const onScreen = inFront && sx >= -120 && sx <= fxCanvas.width + 120 && sy >= -120 && sy <= fxCanvas.height + 120;
+        triggerFlashbangStun(onScreen ? 0.95 : 0.35);
+        showStatus(t().flashBoom, 1400);
+        if (conn && conn.open) {
+          conn.send({ type: 'FLASH' });
+        }
+      }
     }
 
     async function runDetectionLoop() {
@@ -872,26 +1112,143 @@
     canvas.addEventListener('pointercancel', () => { dragging = false; });
 
     function updateWeaponUI() {
+      const tr = t();
+      const isGlock = currentWeapon === WEAPON.GLOCK;
       const isAR = currentWeapon === WEAPON.AR15;
-      glockGroup.visible = !isAR; ar15Group.visible = isAR; eotechGroup.visible = isAR && eotechEnabled;
-      weaponNameEl.textContent = isAR ? (eotechEnabled ? 'AR-15 + EOTech' : 'AR-15') : 'Glock 19 + RMR';
-      btnWeapon.textContent = isAR ? t().switchToGlock : t().switchToAR;
+      const isFrag = currentWeapon === WEAPON.FRAG;
+      const isFlash = currentWeapon === WEAPON.FLASH;
+      const isGrenade = isFrag || isFlash;
+
+      glockGroup.visible = isGlock;
+      ar15Group.visible = isAR;
+      eotechGroup.visible = isAR && eotechEnabled;
+      fragHoldGroup.visible = isFrag && ammoMap.frag > 0;
+      flashHoldGroup.visible = isFlash && ammoMap.flash > 0;
+
+      if (isGlock) {
+        weaponNameEl.textContent = 'Glock 19 + RMR';
+        btnWeapon.textContent = tr.nextToAR;
+      } else if (isAR) {
+        weaponNameEl.textContent = eotechEnabled ? 'AR-15 + EOTech' : 'AR-15';
+        btnWeapon.textContent = tr.nextToFrag;
+      } else if (isFrag) {
+        weaponNameEl.textContent = tr.fragName;
+        btnWeapon.textContent = tr.nextToFlash;
+      } else {
+        weaponNameEl.textContent = tr.flashName;
+        btnWeapon.textContent = tr.nextToGlock;
+      }
+
+      btnFireMode.style.display = isAR ? 'inline-flex' : 'none';
+      fireModeLabel.textContent = arAutoMode ? tr.autoMode : tr.semiMode;
+      btnFireMode.classList.toggle('warn', arAutoMode);
+
       btnOptic.style.display = isAR ? 'inline-block' : 'none';
-      ammoEl.textContent = ammoMap[currentWeapon]; maxAmmoEl.textContent = maxAmmoMap[currentWeapon];
+      btnOptic.textContent = eotechEnabled ? tr.eotechOn : tr.eotechOff;
+
+      btnReload.textContent = isGrenade ? tr.restock : tr.reload;
+      btnFire.textContent = isGrenade ? tr.throwBtn : tr.fire;
+
+      ammoEl.textContent = ammoMap[currentWeapon];
+      maxAmmoEl.textContent = maxAmmoMap[currentWeapon];
     }
+
+    function applyLanguage() {
+      const tr = t();
+      document.title = tr.title;
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+      btnLang.textContent = tr.langBtn;
+      lblWeapon.textContent = tr.weaponLbl;
+      lblAmmo.textContent = tr.ammoLbl;
+      lblHits.textContent = tr.hitsLbl;
+      btnPvp.textContent = (conn && conn.open) ? tr.btnPvpConnected : tr.btnPvp;
+      btnAR.textContent = arActive ? tr.arOn : tr.arOff;
+      btnDetect.textContent = tr.detect;
+      btnGyro.textContent = tr.gyro;
+      btnADS.textContent = tr.ads;
+      modalTitle.textContent = tr.modalTitle;
+      roomCodeInput.placeholder = tr.roomPlaceholder;
+      btnHost.textContent = tr.host;
+      btnJoin.textContent = tr.join;
+      btnCloseModal.textContent = tr.cancel;
+      tipText.textContent = tr.tip;
+      if (conn && conn.open) pvpStateEl.textContent = tr.pvpConnected;
+      else pvpStateEl.textContent = tr.pvpDisconnected;
+      updateWeaponUI();
+    }
+
+    btnLang.addEventListener('click', () => {
+      lang = lang === 'zh' ? 'en' : 'zh';
+      applyLanguage();
+    });
+
     btnOptic.style.display = 'none';
-    btnWeapon.addEventListener('click', () => { currentWeapon = currentWeapon === WEAPON.GLOCK ? WEAPON.AR15 : WEAPON.GLOCK; reloadState = 'idle'; updateWeaponUI(); playMagLatchSound('in'); });
-    btnOptic.addEventListener('click', () => { eotechEnabled = !eotechEnabled; btnOptic.classList.toggle('active', eotechEnabled); btnOptic.textContent = eotechEnabled ? t().eotechOn : t().eotechOff; updateWeaponUI(); });
+    btnFireMode.style.display = 'none';
+
+    btnWeapon.addEventListener('click', () => {
+      stopAutoFire();
+      const idx = WEAPON_ORDER.indexOf(currentWeapon);
+      currentWeapon = WEAPON_ORDER[(idx + 1) % WEAPON_ORDER.length];
+      reloadState = 'idle';
+      updateWeaponUI();
+      playMagLatchSound('in');
+    });
+
+    btnFireMode.addEventListener('click', () => {
+      arAutoMode = !arAutoMode;
+      stopAutoFire();
+      updateWeaponUI();
+      playMagLatchSound('dry');
+    });
+
+    btnOptic.addEventListener('click', () => {
+      eotechEnabled = !eotechEnabled;
+      btnOptic.classList.toggle('active', eotechEnabled);
+      updateWeaponUI();
+    });
+
     btnADS.addEventListener('click', () => { isADS = !isADS; btnADS.classList.toggle('active', isADS); });
-    btnReload.addEventListener('click', () => { if (reloadState !== 'idle') return; reloadState = 'out'; reloadTimer = 0.34; playMagLatchSound('out'); showStatus(t().ejectMag, 550); });
 
-    // --- 射擊 ---
-    const raycaster = new THREE.Raycaster();
-    btnFire.addEventListener('click', () => {
+    btnReload.addEventListener('click', () => {
+      if (currentWeapon === WEAPON.FRAG || currentWeapon === WEAPON.FLASH) {
+        ammoMap.frag = maxAmmoMap.frag;
+        ammoMap.flash = maxAmmoMap.flash;
+        updateWeaponUI();
+        playMagLatchSound('in');
+        showStatus(t().restockedMsg, 1200);
+        return;
+      }
       if (reloadState !== 'idle') return;
-      if (ammoMap[currentWeapon] <= 0) { playMagLatchSound('dry'); showStatus(t().emptyMag, 1400); return; }
+      reloadState = 'out'; reloadTimer = 0.34; playMagLatchSound('out'); showStatus(t().ejectMag, 550);
+    });
 
-      ammoMap[currentWeapon]--; ammoEl.textContent = ammoMap[currentWeapon];
+    // --- 單發 / 連發 / 投擲執行 ---
+    const raycaster = new THREE.Raycaster();
+    let autoFireTimer = null;
+
+    function performShotOrThrow() {
+      if (currentWeapon === WEAPON.FRAG || currentWeapon === WEAPON.FLASH) {
+        if (ammoMap[currentWeapon] <= 0) {
+          playMagLatchSound('dry');
+          showStatus(t().noGrenade, 1400);
+          return;
+        }
+        ammoMap[currentWeapon]--;
+        updateWeaponUI();
+        throwGrenade(currentWeapon);
+        return;
+      }
+
+      if (reloadState !== 'idle') return;
+      if (ammoMap[currentWeapon] <= 0) {
+        stopAutoFire();
+        playMagLatchSound('dry');
+        showStatus(t().emptyMag, 1400);
+        return;
+      }
+
+      ammoMap[currentWeapon]--;
+      ammoEl.textContent = ammoMap[currentWeapon];
       const isRifle = currentWeapon === WEAPON.AR15;
       const dmg = isRifle ? 26 : 16;
       recoilKick = isRifle ? 0.055 : 0.082; slideBack = isRifle ? 0.038 : 0.032;
@@ -899,9 +1256,9 @@
       muzzleFlashGroup.position.set(0, isRifle ? 0.028 : 0.042, isRifle ? -0.50 : -0.115);
       muzzleFlashGroup.visible = true; muzzleFlashGroup.rotation.z = Math.random() * Math.PI * 2; muzzleLight.intensity = 5.0;
       playGunshot(currentWeapon); ejectShell();
-      if (navigator.vibrate) navigator.vibrate(isRifle ? 45 : 32);
+      if (navigator.vibrate) navigator.vibrate(isRifle ? 35 : 32);
 
-      // 1. AR 生物 / 對戰 / 車輛判定（暫不修改邏輯）
+      // 1. AR 生物 / 對戰 / 車輛（含摩托車）判定
       if (arActive && detectActive && lastDetections.length > 0) {
         const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
         const sw = window.innerWidth, sh = window.innerHeight;
@@ -918,12 +1275,7 @@
             score++; scoreEl.textContent = score; triggerHitMarker();
             if (livingClasses.has(d.class)) {
               spawnBloodMist(cx, cy, 115);
-              const rx = (cx - (bx * scale + offsetX)) / Math.max(1, bw * scale);
-              const ry = (cy - (by * scale + offsetY)) / Math.max(1, bh * scale);
-              let existing = trackedWounds.find(w => w.cls === d.class && Math.hypot(w.screenX - cx, w.screenY - cy) < 180);
-              const nextHits = existing ? existing.hits + 1 : 1;
-              if (existing) { existing.hits = nextHits; existing.life = MARK_MAX_LIFE; existing.lostTimer = 0; }
-              trackedWounds.push({ cls: d.class, rx, ry, hits: nextHits, dripTimer: 0, screenX: cx, screenY: cy, life: MARK_MAX_LIFE, lostTimer: 0 });
+              addTrackedWound(d.class, cx, cy, bx * scale + offsetX, by * scale + offsetY, bw * scale, bh * scale);
               if (d.class === 'person' && conn && conn.open) {
                 conn.send({ type: 'HIT', dmg, weapon: isRifle ? 'AR-15' : 'Glock 19' });
                 showStatus(t().hitEnemy(dmg), 900);
@@ -937,7 +1289,7 @@
                 tv.hp -= dmg;
                 if (tv.hp <= 0) {
                   tv.exploded = true;
-                  triggerRealisticExplosion(cx, cy, { trackId: tv.id, cls: tv.cls, x: tv.x, y: tv.y, w: tv.w, h: tv.h });
+                  triggerRealisticExplosion(cx, cy, { trackId: tv.id, cls: tv.cls, x: tv.x, y: tv.y, w: tv.w, h: tv.h }, true);
                 } else {
                   showStatus(t().hitVehicle(tv.cls, tv.id, Math.max(0, tv.hp)), 800);
                 }
@@ -986,7 +1338,25 @@
       const n = raycaster.ray.direction.clone().negate();
       spawnImpactEffect(p, n, false);
       leaveBulletHole(scene, p, n);
+    }
+
+    function stopAutoFire() {
+      if (autoFireTimer) {
+        clearInterval(autoFireTimer);
+        autoFireTimer = null;
+      }
+    }
+
+    btnFire.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      performShotOrThrow();
+      if (currentWeapon === WEAPON.AR15 && arAutoMode && !autoFireTimer) {
+        autoFireTimer = setInterval(performShotOrThrow, 95);
+      }
     });
+    btnFire.addEventListener('pointerup', stopAutoFire);
+    btnFire.addEventListener('pointerleave', stopAutoFire);
+    btnFire.addEventListener('pointercancel', stopAutoFire);
 
     // --- AR 與體感 ---
     async function startAR() {
@@ -1052,20 +1422,26 @@
       const dt = Math.min(clock.getDelta(), 0.05);
       if (invulnTimer > 0) invulnTimer -= dt;
 
+      if (stunAlpha > 0) {
+        stunAlpha = Math.max(0, stunAlpha - dt * 0.42);
+        stunFlashEl.style.opacity = stunAlpha.toFixed(3);
+      }
+
       const pSet = poses[currentWeapon];
       gunPivot.position.lerp(isADS ? pSet.ads : pSet.hip, 1 - Math.exp(-15 * dt));
       recoilKick = THREE.MathUtils.lerp(recoilKick, 0, 1 - Math.exp(-14 * dt));
       slideBack = THREE.MathUtils.lerp(slideBack, 0, 1 - Math.exp(-18 * dt));
       screenShake = THREE.MathUtils.lerp(screenShake, 0, 1 - Math.exp(-10 * dt));
       flashOverlayAlpha = Math.max(0, flashOverlayAlpha - dt * 2.6);
+      if (throwAnimTimer > 0) throwAnimTimer = Math.max(0, throwAnimTimer - dt);
 
       if (currentWeapon === WEAPON.GLOCK) glockSlide.position.z = ammoMap.glock === 0 ? 0.024 : slideBack;
-      else arBolt.position.z = ammoMap.ar15 === 0 ? 0.048 : 0.02 + slideBack;
+      else if (currentWeapon === WEAPON.AR15) arBolt.position.z = ammoMap.ar15 === 0 ? 0.048 : 0.02 + slideBack;
 
       let reloadTiltZ = 0, reloadTiltX = 0;
       const activeMag = currentWeapon === WEAPON.GLOCK ? glockMag : arMag;
       const baseMagY = currentWeapon === WEAPON.GLOCK ? -0.048 : -0.072;
-      if (reloadState !== 'idle') {
+      if (reloadState !== 'idle' && (currentWeapon === WEAPON.GLOCK || currentWeapon === WEAPON.AR15)) {
         reloadTimer -= dt; reloadTiltZ = -0.35; reloadTiltX = -0.22;
         if (reloadState === 'out') {
           activeMag.position.y = baseMagY - (1 - Math.max(0, reloadTimer / 0.34)) * 0.22;
@@ -1079,7 +1455,33 @@
           if (reloadTimer <= 0) { reloadState = 'idle'; ammoMap[currentWeapon] = maxAmmoMap[currentWeapon]; ammoEl.textContent = ammoMap[currentWeapon]; }
         }
       }
-      gunPivot.rotation.x = recoilKick + reloadTiltX; gunPivot.rotation.z = reloadTiltZ;
+      const throwPitch = throwAnimTimer > 0 ? Math.sin((throwAnimTimer / 0.24) * Math.PI) * -0.55 : 0;
+      gunPivot.rotation.x = recoilKick + reloadTiltX + throwPitch;
+      gunPivot.rotation.z = reloadTiltZ;
+
+      for (let i = activeGrenades.length - 1; i >= 0; i--) {
+        const g = activeGrenades[i];
+        g.fuse -= dt;
+        g.vel.y -= 9.8 * dt;
+        g.mesh.position.addScaledVector(g.vel, dt);
+        g.mesh.rotation.x += g.rotVel.x * dt;
+        g.mesh.rotation.y += g.rotVel.y * dt;
+        g.mesh.rotation.z += g.rotVel.z * dt;
+
+        if (g.mesh.position.y < -1.55) {
+          g.mesh.position.y = -1.55;
+          g.vel.y = Math.abs(g.vel.y) * 0.42;
+          g.vel.x *= 0.65;
+          g.vel.z *= 0.65;
+          g.rotVel.multiplyScalar(0.6);
+        }
+
+        if (g.fuse <= 0) {
+          detonateGrenade(g);
+          scene.remove(g.mesh);
+          activeGrenades.splice(i, 1);
+        }
+      }
 
       if (muzzleFlashTimer > 0) {
         muzzleFlashTimer = Math.max(0, muzzleFlashTimer - dt);
@@ -1140,6 +1542,19 @@
 
       // 2D 畫布
       fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+      for (const g of activeGrenades) {
+        const p = g.mesh.position.clone().project(camera);
+        if (p.z < 1.0) {
+          const gx = (p.x * 0.5 + 0.5) * fxCanvas.width;
+          const gy = (-p.y * 0.5 + 0.5) * fxCanvas.height;
+          fxCtx.strokeStyle = g.type === WEAPON.FRAG ? '#f97316' : '#38bdf8';
+          fxCtx.lineWidth = 2;
+          fxCtx.beginPath(); fxCtx.arc(gx, gy, 16, 0, Math.PI * 2); fxCtx.stroke();
+          fxCtx.fillStyle = '#fff'; fxCtx.font = 'bold 11px system-ui';
+          fxCtx.fillText(`${g.fuse.toFixed(1)}s`, gx - 11, gy - 20);
+        }
+      }
 
       if (flashOverlayAlpha > 0.01) {
         fxCtx.fillStyle = `rgba(255, 225, 175, ${flashOverlayAlpha * 0.42})`;
