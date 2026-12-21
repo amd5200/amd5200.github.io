@@ -111,12 +111,13 @@
 
   <div class="hud-top">
     <div class="panel stats">
-      武器：<span id="weapon-name">Glock 19</span><br/>
-      彈藥：<span id="ammo">15</span>/<span id="max-ammo">15</span> 命中：<span id="score">0</span><br/>
+      <span id="lbl-weapon" style="color:#e2e8f0;">武器：</span><span id="weapon-name">Glock 19 + RMR</span><br/>
+      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span> <span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
       HP：<span id="hp-val">100</span> <span id="pvp-state" style="color:#94a3b8;font-size:10px;">(未連線)</span>
       <div class="hp-bar-wrap"><div id="hp-bar"></div></div>
     </div>
     <div class="btn-row">
+      <button id="btn-lang" class="btn">EN</button>
       <button id="btn-pvp" class="btn">連線對戰</button>
       <button id="btn-weapon" class="btn">切 AR-15</button>
       <button id="btn-optic" class="btn active">EOTech 開</button>
@@ -128,7 +129,7 @@
 
   <div id="pvp-modal">
     <div class="modal-card">
-      <h3>雙人 PeerJS 對戰連線</h3>
+      <h3 id="modal-title">雙人 PeerJS 對戰連線</h3>
       <input id="room-code" type="text" maxlength="6" placeholder="輸入4碼房號" value="1234" />
       <div class="modal-actions">
         <button id="btn-host" class="btn active">建立房間</button>
@@ -139,7 +140,7 @@
   </div>
 
   <div id="status-msg"></div>
-  <div class="tip">單指拖曳瞄準｜彈孔、傷口與火場離開畫面或逾 1 分鐘會清除</div>
+  <div id="tip-text" class="tip">單指拖曳瞄準｜彈孔、傷口與火場離開畫面或逾 1 分鐘會清除</div>
 
   <div class="hud-bottom">
     <button id="btn-reload" class="btn">換彈匣</button>
@@ -152,10 +153,145 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <script>
+    // --- 多語系 (中 / 英) ---
+    let lang = 'zh';
+    const I18N = {
+      zh: {
+        title: 'Glock 19 / AR-15 AR 射擊（完整打靶 + PeerJS 雙人對戰版）',
+        langBtn: 'EN',
+        weaponLbl: '武器：',
+        ammoLbl: '彈藥：',
+        hitsLbl: '命中：',
+        pvpDisconnected: '(未連線)',
+        pvpClosed: '(已斷線)',
+        pvpWaiting: '(等待對手…)',
+        pvpConnecting: '(連線中…)',
+        pvpConnected: '(已連線)',
+        btnPvp: '連線對戰',
+        btnPvpConnected: '已連線',
+        switchToAR: '切 AR-15',
+        switchToGlock: '切 Glock 19',
+        eotechOn: 'EOTech 開',
+        eotechOff: 'EOTech 關',
+        arOff: '開啟 AR',
+        arOn: 'AR 已開',
+        detect: '生物/車輛',
+        gyro: '體感',
+        reload: '換彈匣',
+        ads: '舉槍 ADS',
+        fire: '射擊',
+        modalTitle: '雙人 PeerJS 對戰連線',
+        roomPlaceholder: '輸入4碼房號',
+        host: '建立房間',
+        join: '加入房間',
+        cancel: '取消',
+        tip: '單指拖曳瞄準｜彈孔、傷口與火場離開畫面或逾 1 分鐘會清除',
+        peerLoadFail: 'PeerJS 載入失敗，請確認網路',
+        roomCreated: (c) => `房間 ${c} 已建立，等對手加入`,
+        hostFail: (t) => `建立失敗：${t}`,
+        joinFail: (t) => `加入失敗：${t}`,
+        connectedMsg: '對戰連線成功！',
+        hitBy: (w, d) => `被 ${w} 擊中！-${d} HP`,
+        youDied: '你已陣亡！2 秒後自動復活',
+        respawned: '已復活',
+        enemyDown: '擊倒對手！',
+        needArFirst: '請先開啟後鏡頭 AR 再啟用偵測',
+        loadingModel: '正在載入偵測模型…',
+        modelFail: '模型載入失敗',
+        detectOn: '已啟用生物與車輛偵測',
+        ejectMag: '退彈匣…',
+        insertMag: '插入新彈匣…',
+        racked: '上膛完成',
+        emptyMag: '空倉掛機，請按換彈匣',
+        hitEnemy: (d) => `命中對手！-${d}`,
+        hitEntity: (cls) => `命中 ${cls}！`,
+        hitVehicle: (cls, id, hp) => `擊中 ${cls} #${id}（耐久 ${hp}）`,
+        exploded: (cls) => `AR ${cls} 爆炸起火！`,
+        hitPopper: '噹！擊倒人形靶',
+        allPoppersDown: '全倒！自動復位中…',
+        hitSteel: '噹！命中鐵靶',
+        needHttps: '需透過 HTTPS 網址開啟才能使用後鏡頭',
+        arStarted: '後鏡頭 AR 已啟動',
+        camErr: (e) => `無法開啟相機：${e}`,
+        gyroDenied: '體感權限被拒',
+        gyroErr: '無法取得體感權限',
+        gyroOn: '體感瞄準已開啟'
+      },
+      en: {
+        title: 'Glock 19 / AR-15 AR Shooter (Targets + PeerJS 2P PvP)',
+        langBtn: '中文',
+        weaponLbl: 'Weapon: ',
+        ammoLbl: 'Ammo: ',
+        hitsLbl: 'Hits: ',
+        pvpDisconnected: '(Offline)',
+        pvpClosed: '(Disconnected)',
+        pvpWaiting: '(Waiting...)',
+        pvpConnecting: '(Connecting...)',
+        pvpConnected: '(Connected)',
+        btnPvp: 'PvP',
+        btnPvpConnected: 'Connected',
+        switchToAR: 'To AR-15',
+        switchToGlock: 'To Glock 19',
+        eotechOn: 'EOTech ON',
+        eotechOff: 'EOTech OFF',
+        arOff: 'Start AR',
+        arOn: 'AR ON',
+        detect: 'AI Detect',
+        gyro: 'Gyro',
+        reload: 'Reload',
+        ads: 'ADS',
+        fire: 'FIRE',
+        modalTitle: '2P PeerJS PvP Match',
+        roomPlaceholder: 'Enter 4-digit code',
+        host: 'Host',
+        join: 'Join',
+        cancel: 'Cancel',
+        tip: 'Drag to aim | Holes, wounds & fire clear off-screen or after 1 min',
+        peerLoadFail: 'PeerJS failed to load, check network',
+        roomCreated: (c) => `Room ${c} created, waiting for opponent`,
+        hostFail: (t) => `Host failed: ${t}`,
+        joinFail: (t) => `Join failed: ${t}`,
+        connectedMsg: 'PvP Connected!',
+        hitBy: (w, d) => `Hit by ${w}! -${d} HP`,
+        youDied: 'Eliminated! Respawning in 2s',
+        respawned: 'Respawned',
+        enemyDown: 'Opponent Eliminated!',
+        needArFirst: 'Start AR camera before enabling detection',
+        loadingModel: 'Loading detection model...',
+        modelFail: 'Failed to load model',
+        detectOn: 'Living/Vehicle detection active',
+        ejectMag: 'Ejecting mag...',
+        insertMag: 'Inserting mag...',
+        racked: 'Slide racked',
+        emptyMag: 'Empty! Press Reload',
+        hitEnemy: (d) => `Hit opponent! -${d}`,
+        hitEntity: (cls) => `Hit ${cls}!`,
+        hitVehicle: (cls, id, hp) => `Hit ${cls} #${id} (HP ${hp})`,
+        exploded: (cls) => `AR ${cls} exploded!`,
+        hitPopper: 'PING! Popper down',
+        allPoppersDown: 'All down! Resetting...',
+        hitSteel: 'PING! Steel hit',
+        needHttps: 'HTTPS is required for rear camera AR',
+        arStarted: 'Rear camera AR active',
+        camErr: (e) => `Camera error: ${e}`,
+        gyroDenied: 'Gyro permission denied',
+        gyroErr: 'Gyro permission unavailable',
+        gyroOn: 'Gyro aiming ON'
+      }
+    };
+    function t() { return I18N[lang]; }
+
     const video = document.getElementById('bg-video');
     const canvas = document.getElementById('gl-canvas');
     const fxCanvas = document.getElementById('fx-canvas');
     const fxCtx = fxCanvas.getContext('2d');
+
+    const lblWeapon = document.getElementById('lbl-weapon');
+    const lblAmmo = document.getElementById('lbl-ammo');
+    const lblHits = document.getElementById('lbl-hits');
+    const modalTitle = document.getElementById('modal-title');
+    const tipText = document.getElementById('tip-text');
+    const btnLang = document.getElementById('btn-lang');
 
     const weaponNameEl = document.getElementById('weapon-name');
     const ammoEl = document.getElementById('ammo');
@@ -183,6 +319,40 @@
     const btnADS = document.getElementById('btn-ads');
     const btnReload = document.getElementById('btn-reload');
     const btnFire = document.getElementById('btn-fire');
+
+    function applyLanguage() {
+      const tr = t();
+      document.title = tr.title;
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+      btnLang.textContent = tr.langBtn;
+      lblWeapon.textContent = tr.weaponLbl;
+      lblAmmo.textContent = tr.ammoLbl;
+      lblHits.textContent = tr.hitsLbl;
+      btnPvp.textContent = (conn && conn.open) ? tr.btnPvpConnected : tr.btnPvp;
+      btnAR.textContent = arActive ? tr.arOn : tr.arOff;
+      btnDetect.textContent = tr.detect;
+      btnGyro.textContent = tr.gyro;
+      btnReload.textContent = tr.reload;
+      btnADS.textContent = tr.ads;
+      btnFire.textContent = tr.fire;
+      btnOptic.textContent = eotechEnabled ? tr.eotechOn : tr.eotechOff;
+      modalTitle.textContent = tr.modalTitle;
+      roomCodeInput.placeholder = tr.roomPlaceholder;
+      btnHost.textContent = tr.host;
+      btnJoin.textContent = tr.join;
+      btnCloseModal.textContent = tr.cancel;
+      tipText.textContent = tr.tip;
+
+      if (conn && conn.open) pvpStateEl.textContent = tr.pvpConnected;
+      else pvpStateEl.textContent = tr.pvpDisconnected;
+
+      updateWeaponUI();
+    }
+
+    btnLang.addEventListener('click', () => {
+      lang = lang === 'zh' ? 'en' : 'zh';
+      applyLanguage();
+    });
 
     function resizeFx() {
       fxCanvas.width = window.innerWidth;
@@ -223,34 +393,34 @@
       damageFlashEl.style.opacity = '1';
       setTimeout(() => { damageFlashEl.style.opacity = '0'; }, 180);
       if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
-      showStatus(`被 ${weapon} 擊中！-${dmg} HP`, 1000);
+      showStatus(t().hitBy(weapon, dmg), 1000);
       if (playerHp <= 0) {
         if (conn && conn.open) conn.send({ type: 'DEAD' });
-        showStatus('你已陣亡！2 秒後自動復活', 2000);
-        setTimeout(() => { playerHp = 100; updateHpUI(); showStatus('已復活', 1000); }, 2000);
+        showStatus(t().youDied, 2000);
+        setTimeout(() => { playerHp = 100; updateHpUI(); showStatus(t().respawned, 1000); }, 2000);
       }
     }
 
     function bindConnection(c) {
       conn = c;
       conn.on('open', () => {
-        pvpStateEl.textContent = '(已連線)';
+        pvpStateEl.textContent = t().pvpConnected;
         pvpStateEl.style.color = '#4ade80';
         btnPvp.classList.add('connected');
-        btnPvp.textContent = '已連線';
+        btnPvp.textContent = t().btnPvpConnected;
         pvpModal.classList.remove('show');
-        showStatus('對戰連線成功！', 2000);
+        showStatus(t().connectedMsg, 2000);
       });
       conn.on('data', (data) => {
         if (!data || !data.type) return;
         if (data.type === 'HIT') onReceiveHit(data.dmg || 20, data.weapon || 'gun');
-        else if (data.type === 'DEAD') showStatus('擊倒對手！', 2200);
+        else if (data.type === 'DEAD') showStatus(t().enemyDown, 2200);
       });
       conn.on('close', () => {
-        pvpStateEl.textContent = '(已斷線)';
+        pvpStateEl.textContent = t().pvpClosed;
         pvpStateEl.style.color = '#94a3b8';
         btnPvp.classList.remove('connected');
-        btnPvp.textContent = '連線對戰';
+        btnPvp.textContent = t().btnPvp;
         conn = null;
       });
     }
@@ -259,24 +429,24 @@
     btnCloseModal.addEventListener('click', () => pvpModal.classList.remove('show'));
 
     btnHost.addEventListener('click', () => {
-      if (typeof Peer === 'undefined') { showStatus('PeerJS 載入失敗，請確認網路', 2500); return; }
+      if (typeof Peer === 'undefined') { showStatus(t().peerLoadFail, 2500); return; }
       const code = (roomCodeInput.value || '1234').trim();
       if (peer) peer.destroy();
-      pvpStateEl.textContent = '(等待對手…)';
+      pvpStateEl.textContent = t().pvpWaiting;
       peer = new Peer(`arshoot-${code}`);
-      peer.on('open', () => showStatus(`房間 ${code} 已建立，等對手加入`, 3000));
+      peer.on('open', () => showStatus(t().roomCreated(code), 3000));
       peer.on('connection', (c) => bindConnection(c));
-      peer.on('error', (err) => showStatus('建立失敗：' + err.type, 2500));
+      peer.on('error', (err) => showStatus(t().hostFail(err.type), 2500));
     });
 
     btnJoin.addEventListener('click', () => {
-      if (typeof Peer === 'undefined') { showStatus('PeerJS 載入失敗，請確認網路', 2500); return; }
+      if (typeof Peer === 'undefined') { showStatus(t().peerLoadFail, 2500); return; }
       const code = (roomCodeInput.value || '1234').trim();
       if (peer) peer.destroy();
-      pvpStateEl.textContent = '(連線中…)';
+      pvpStateEl.textContent = t().pvpConnecting;
       peer = new Peer();
       peer.on('open', () => bindConnection(peer.connect(`arshoot-${code}`)));
-      peer.on('error', (err) => showStatus('加入失敗：' + err.type, 2500));
+      peer.on('error', (err) => showStatus(t().joinFail(err.type), 2500));
     });
 
     // --- 狀態 ---
@@ -292,7 +462,7 @@
     let gyroYaw = 0, gyroPitch = 0, gyroBaseAlpha = null, gyroBaseBeta = null;
     let recoilKick = 0, slideBack = 0, muzzleFlashTimer = 0, screenShake = 0;
     let reloadState = 'idle', reloadTimer = 0;
-    const MARK_MAX_LIFE = 60.0; // 1 分鐘
+    const MARK_MAX_LIFE = 60.0;
 
     // --- Web Audio 音效合成 ---
     let audioCtx = null;
@@ -444,7 +614,7 @@
     createPopper(0.0, -4.8);
     createPopper(1.6, -4.4);
 
-    // --- 彈孔系統（60秒或離屏清除） ---
+    // --- 彈孔系統 ---
     const bulletHoles = [];
     const maxBulletHoles = 45;
     function makeBulletHoleTexture() {
@@ -479,7 +649,7 @@
       if (bulletHoles.length > maxBulletHoles) { const old = bulletHoles.shift(); old.parent.remove(old.mesh); }
     }
 
-    // --- 材質與擬真槍械模型（完整還原） ---
+    // --- 材質與擬真槍械模型 ---
     const matPolymer = new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.78, metalness: 0.08 });
     const matSlide = new THREE.MeshStandardMaterial({ color: 0x333b46, roughness: 0.28, metalness: 0.82 });
     const matMetalDark = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.34, metalness: 0.76 });
@@ -651,7 +821,7 @@
 
     function triggerRealisticExplosion(cx, cy, box) {
       screenShake = 0.055; flashOverlayAlpha = 0.52; playExplosionSound();
-      showStatus(`AR ${box.cls} 爆炸起火！`, 1800);
+      showStatus(t().exploded(box.cls), 1800);
       for (let i = 0; i < 42; i++) {
         const ang = Math.random() * Math.PI * 2, spd = 2.5 + Math.random() * 13.5;
         firePlumes.push({ x: cx + (Math.random() - 0.5) * box.w * 0.25, y: cy + (Math.random() - 0.5) * box.h * 0.25, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.2, angle: ang, len: 14 + Math.random() * 34, wid: 4 + Math.random() * 9, life: 0.24 + Math.random() * 0.34, maxLife: 0.58 });
@@ -673,15 +843,15 @@
     setInterval(runDetectionLoop, 200);
 
     btnDetect.addEventListener('click', async () => {
-      if (!arActive) { showStatus('請先開啟後鏡頭 AR 再啟用偵測', 2600); return; }
+      if (!arActive) { showStatus(t().needArFirst, 2600); return; }
       if (!detectActive) {
         if (!cocoModel) {
-          showStatus('正在載入偵測模型…', 4000);
+          showStatus(t().loadingModel, 4000);
           try { cocoModel = await cocoSsd.load({ base: 'mobilenet_v2' }); }
-          catch { try { cocoModel = await cocoSsd.load(); } catch { showStatus('模型載入失敗', 3000); return; } }
+          catch { try { cocoModel = await cocoSsd.load(); } catch { showStatus(t().modelFail, 3000); return; } }
         }
         detectActive = true; btnDetect.classList.add('active');
-        showStatus('已啟用生物與車輛偵測', 2000);
+        showStatus(t().detectOn, 2000);
       } else {
         detectActive = false; lastDetections = []; trackedWounds.length = 0; trackedVehicles.length = 0; arVehicleFires.length = 0;
         btnDetect.classList.remove('active');
@@ -705,21 +875,21 @@
       const isAR = currentWeapon === WEAPON.AR15;
       glockGroup.visible = !isAR; ar15Group.visible = isAR; eotechGroup.visible = isAR && eotechEnabled;
       weaponNameEl.textContent = isAR ? (eotechEnabled ? 'AR-15 + EOTech' : 'AR-15') : 'Glock 19 + RMR';
-      btnWeapon.textContent = isAR ? '切 Glock 19' : '切 AR-15';
+      btnWeapon.textContent = isAR ? t().switchToGlock : t().switchToAR;
       btnOptic.style.display = isAR ? 'inline-block' : 'none';
       ammoEl.textContent = ammoMap[currentWeapon]; maxAmmoEl.textContent = maxAmmoMap[currentWeapon];
     }
     btnOptic.style.display = 'none';
     btnWeapon.addEventListener('click', () => { currentWeapon = currentWeapon === WEAPON.GLOCK ? WEAPON.AR15 : WEAPON.GLOCK; reloadState = 'idle'; updateWeaponUI(); playMagLatchSound('in'); });
-    btnOptic.addEventListener('click', () => { eotechEnabled = !eotechEnabled; btnOptic.classList.toggle('active', eotechEnabled); btnOptic.textContent = eotechEnabled ? 'EOTech 開' : 'EOTech 關'; updateWeaponUI(); });
+    btnOptic.addEventListener('click', () => { eotechEnabled = !eotechEnabled; btnOptic.classList.toggle('active', eotechEnabled); btnOptic.textContent = eotechEnabled ? t().eotechOn : t().eotechOff; updateWeaponUI(); });
     btnADS.addEventListener('click', () => { isADS = !isADS; btnADS.classList.toggle('active', isADS); });
-    btnReload.addEventListener('click', () => { if (reloadState !== 'idle') return; reloadState = 'out'; reloadTimer = 0.34; playMagLatchSound('out'); showStatus('退彈匣…', 550); });
+    btnReload.addEventListener('click', () => { if (reloadState !== 'idle') return; reloadState = 'out'; reloadTimer = 0.34; playMagLatchSound('out'); showStatus(t().ejectMag, 550); });
 
     // --- 射擊 ---
     const raycaster = new THREE.Raycaster();
     btnFire.addEventListener('click', () => {
       if (reloadState !== 'idle') return;
-      if (ammoMap[currentWeapon] <= 0) { playMagLatchSound('dry'); showStatus('空倉掛機，請按換彈匣', 1400); return; }
+      if (ammoMap[currentWeapon] <= 0) { playMagLatchSound('dry'); showStatus(t().emptyMag, 1400); return; }
 
       ammoMap[currentWeapon]--; ammoEl.textContent = ammoMap[currentWeapon];
       const isRifle = currentWeapon === WEAPON.AR15;
@@ -731,7 +901,7 @@
       playGunshot(currentWeapon); ejectShell();
       if (navigator.vibrate) navigator.vibrate(isRifle ? 45 : 32);
 
-      // 1. AR 生物 / 對戰 / 車輛判定
+      // 1. AR 生物 / 對戰 / 車輛判定（暫不修改邏輯）
       if (arActive && detectActive && lastDetections.length > 0) {
         const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
         const sw = window.innerWidth, sh = window.innerHeight;
@@ -756,9 +926,9 @@
               trackedWounds.push({ cls: d.class, rx, ry, hits: nextHits, dripTimer: 0, screenX: cx, screenY: cy, life: MARK_MAX_LIFE, lostTimer: 0 });
               if (d.class === 'person' && conn && conn.open) {
                 conn.send({ type: 'HIT', dmg, weapon: isRifle ? 'AR-15' : 'Glock 19' });
-                showStatus(`命中對手！-${dmg}`, 900);
+                showStatus(t().hitEnemy(dmg), 900);
               } else {
-                showStatus(`命中 ${d.class}！`, 900);
+                showStatus(t().hitEntity(d.class), 900);
               }
             } else {
               const tv = matchOrCreateVehicleTrack(d.class, bx * scale + offsetX, by * scale + offsetY, bw * scale, bh * scale);
@@ -769,7 +939,7 @@
                   tv.exploded = true;
                   triggerRealisticExplosion(cx, cy, { trackId: tv.id, cls: tv.cls, x: tv.x, y: tv.y, w: tv.w, h: tv.h });
                 } else {
-                  showStatus(`擊中 ${tv.cls} #${tv.id}（耐久 ${Math.max(0, tv.hp)}）`, 800);
+                  showStatus(t().hitVehicle(tv.cls, tv.id, Math.max(0, tv.hp)), 800);
                 }
               }
             }
@@ -790,8 +960,8 @@
           score++; scoreEl.textContent = score; triggerHitMarker(); playSteelPing(true);
           spawnImpactEffect(hit.point, hit.face ? hit.face.normal : null, true);
           leaveBulletHole(obj.userData.pivot, hit.point, hit.face ? hit.face.normal : null);
-          showStatus('噹！擊倒人形靶', 900);
-          if (poppers.every(p => p.userData.isDown)) { allPoppersDownTimer = 0.9; showStatus('全倒！自動復位中…', 1100); }
+          showStatus(t().hitPopper, 900);
+          if (poppers.every(p => p.userData.isDown)) { allPoppersDownTimer = 0.9; showStatus(t().allPoppersDown, 1100); }
           return;
         }
       }
@@ -806,7 +976,7 @@
           triggerHitMarker(); playSteelPing(false);
           spawnImpactEffect(hit.point, hit.face ? hit.face.normal : null, true);
           leaveBulletHole(obj, hit.point, hit.face ? hit.face.normal : null);
-          showStatus('噹！命中鐵靶', 800);
+          showStatus(t().hitSteel, 800);
           return;
         }
       }
@@ -820,7 +990,7 @@
 
     // --- AR 與體感 ---
     async function startAR() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showStatus('需透過 HTTPS 網址開啟才能使用後鏡頭', 4500); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showStatus(t().needHttps, 4500); return; }
       try {
         let stream = null;
         try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); }
@@ -831,9 +1001,9 @@
         }
         video.srcObject = stream; await video.play();
         video.style.display = 'block'; rangeGroup.visible = false;
-        arActive = true; btnAR.classList.add('active'); btnAR.textContent = 'AR 已開';
-        showStatus('後鏡頭 AR 已啟動', 2000);
-      } catch (err) { showStatus('無法開啟相機：' + (err.name || '權限被拒'), 4000); }
+        arActive = true; btnAR.classList.add('active'); btnAR.textContent = t().arOn;
+        showStatus(t().arStarted, 2000);
+      } catch (err) { showStatus(t().camErr(err.name || 'Denied'), 4000); }
     }
     btnAR.addEventListener('click', () => {
       if (arActive) {
@@ -841,7 +1011,7 @@
         video.srcObject = null; video.style.display = 'none';
         rangeGroup.visible = true; arActive = false; detectActive = false;
         trackedWounds.length = 0; trackedVehicles.length = 0; arVehicleFires.length = 0;
-        btnDetect.classList.remove('active'); btnAR.classList.remove('active'); btnAR.textContent = '開啟 AR';
+        btnDetect.classList.remove('active'); btnAR.classList.remove('active'); btnAR.textContent = t().arOff;
       } else { startAR(); }
     });
 
@@ -855,11 +1025,11 @@
     btnGyro.addEventListener('click', async () => {
       if (!gyroActive) {
         if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { showStatus('體感權限被拒', 2500); return; } }
-          catch { showStatus('無法取得體感權限', 2500); return; }
+          try { if (await DeviceOrientationEvent.requestPermission() !== 'granted') { showStatus(t().gyroDenied, 2500); return; } }
+          catch { showStatus(t().gyroErr, 2500); return; }
         }
         gyroBaseAlpha = null; window.addEventListener('deviceorientation', handleOrientation);
-        gyroActive = true; btnGyro.classList.add('active'); showStatus('體感瞄準已開啟', 1500);
+        gyroActive = true; btnGyro.classList.add('active'); showStatus(t().gyroOn, 1500);
       } else {
         window.removeEventListener('deviceorientation', handleOrientation);
         gyroActive = false; gyroYaw = 0; gyroPitch = 0; btnGyro.classList.remove('active');
@@ -899,10 +1069,10 @@
         reloadTimer -= dt; reloadTiltZ = -0.35; reloadTiltX = -0.22;
         if (reloadState === 'out') {
           activeMag.position.y = baseMagY - (1 - Math.max(0, reloadTimer / 0.34)) * 0.22;
-          if (reloadTimer <= 0) { reloadState = 'in'; reloadTimer = 0.34; playMagLatchSound('in'); showStatus('插入新彈匣…', 550); }
+          if (reloadTimer <= 0) { reloadState = 'in'; reloadTimer = 0.34; playMagLatchSound('in'); showStatus(t().insertMag, 550); }
         } else if (reloadState === 'in') {
           activeMag.position.y = baseMagY - Math.max(0, reloadTimer / 0.34) * 0.22;
-          if (reloadTimer <= 0) { activeMag.position.y = baseMagY; reloadState = 'rack'; reloadTimer = 0.26; playMagLatchSound('rack'); showStatus('上膛完成', 700); }
+          if (reloadTimer <= 0) { activeMag.position.y = baseMagY; reloadState = 'rack'; reloadTimer = 0.26; playMagLatchSound('rack'); showStatus(t().racked, 700); }
         } else if (reloadState === 'rack') {
           if (currentWeapon === WEAPON.GLOCK) glockSlide.position.z = 0.026 * Math.sin(reloadTimer / 0.26 * Math.PI);
           else arBolt.position.z = 0.02 + 0.032 * Math.sin(reloadTimer / 0.26 * Math.PI);
