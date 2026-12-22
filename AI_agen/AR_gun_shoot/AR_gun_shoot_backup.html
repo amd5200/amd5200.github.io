@@ -74,22 +74,25 @@
       opacity: 0;
     }
 
-    #pvp-modal {
-      position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,0.65);
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,0.68);
       display: none; align-items: center; justify-content: center; padding: 16px;
     }
-    #pvp-modal.show { display: flex; }
+    .modal-backdrop.show { display: flex; }
     .modal-card {
       background: #1e293b; border: 1px solid rgba(255,255,255,0.2); border-radius: 14px;
-      padding: 16px; width: 100%; max-width: 300px; text-align: center;
+      padding: 18px; width: 100%; max-width: 310px; text-align: center;
     }
-    .modal-card h3 { font-size: 15px; margin-bottom: 10px; }
+    .modal-card h3 { font-size: 16px; margin-bottom: 8px; }
+    .modal-card p { font-size: 13px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.5; }
     .modal-card input {
       width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid #475569;
       background: #0f172a; color: #fff; font-size: 16px; text-align: center;
       letter-spacing: 3px; margin-bottom: 10px;
     }
-    .modal-actions { display: flex; gap: 8px; justify-content: center; }
+    .modal-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .result-win { color: #4ade80; }
+    .result-lose { color: #f87171; }
 
     .hud-bottom {
       position: fixed; bottom: env(safe-area-inset-bottom, 16px); left: 14px; right: 14px;
@@ -143,7 +146,7 @@
     <div class="panel stats">
       <span id="lbl-weapon" style="color:#e2e8f0;">武器：</span><span id="weapon-name">Glock 19 + RMR</span><br/>
       <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span> <span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
-      HP：<span id="hp-val">100</span> <span id="pvp-state" style="color:#94a3b8;font-size:10px;">(未連線)</span>
+      HP：<span id="hp-val">100</span> <span id="round-info" style="color:#fbbf24;font-size:11px;">R1</span> <span id="pvp-state" style="color:#94a3b8;font-size:10px;">(未連線)</span>
       <div class="hp-bar-wrap"><div id="hp-bar"></div></div>
     </div>
     <div class="btn-row">
@@ -157,7 +160,7 @@
     </div>
   </div>
 
-  <div id="pvp-modal">
+  <div id="pvp-modal" class="modal-backdrop">
     <div class="modal-card">
       <h3 id="modal-title">雙人 PeerJS 對戰連線</h3>
       <input id="room-code" type="text" maxlength="6" placeholder="輸入4碼房號" value="1234" />
@@ -165,6 +168,17 @@
         <button id="btn-host" class="btn active">建立房間</button>
         <button id="btn-join" class="btn">加入房間</button>
         <button id="btn-close-modal" class="btn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="round-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 id="round-result-title">本回合結束</h3>
+      <p id="round-result-desc">是否繼續遊玩下一回合？</p>
+      <div class="modal-actions">
+        <button id="btn-continue-round" class="btn active">繼續遊玩</button>
+        <button id="btn-end-match" class="btn warn">結束對戰</button>
       </div>
     </div>
   </div>
@@ -241,12 +255,19 @@
         roomCreated: (c) => `房間 ${c} 已建立，等對手加入`,
         hostFail: (t) => `建立失敗：${t}`,
         joinFail: (t) => `加入失敗：${t}`,
-        connectedMsg: '對戰連線成功！',
+        connectedMsg: (r) => `對戰連線成功！第 ${r} 回合開始`,
         hitBy: (w, d) => `被 ${w} 擊中！-${d} HP`,
         flashedByEnemy: '遭到閃光彈致盲！',
-        youDied: '你已陣亡！2 秒後自動復活',
-        respawned: '已復活',
-        enemyDown: '擊倒對手！',
+        youWinRound: (r) => `第 ${r} 回合勝利！`,
+        youLoseRound: (r) => `第 ${r} 回合落敗！`,
+        roundWinDesc: '對手 HP 已歸零，你是本回合贏家。是否繼續遊玩？',
+        roundLoseDesc: '你的 HP 已歸零，你是本回合輸家。是否繼續遊玩？',
+        waitingRematch: '已同意繼續，等待對手選擇…',
+        opponentDeclined: '對手選擇結束對戰，本局已結束',
+        matchEnded: '已結束本局對戰',
+        continueBtn: '繼續遊玩',
+        endMatchBtn: '結束對戰',
+        nextRoundMsg: (r) => `第 ${r} 回合開始！HP 已重置`,
         needArFirst: '請先開啟後鏡頭 AR 再啟用偵測',
         loadingModel: '正在載入偵測模型…',
         modelFail: '模型載入失敗',
@@ -317,12 +338,19 @@
         roomCreated: (c) => `Room ${c} created, waiting for opponent`,
         hostFail: (t) => `Host failed: ${t}`,
         joinFail: (t) => `Join failed: ${t}`,
-        connectedMsg: 'PvP Connected!',
+        connectedMsg: (r) => `PvP Connected! Round ${r} start`,
         hitBy: (w, d) => `Hit by ${w}! -${d} HP`,
         flashedByEnemy: 'Blinded by Flashbang!',
-        youDied: 'Eliminated! Respawning in 2s',
-        respawned: 'Respawned',
-        enemyDown: 'Opponent Eliminated!',
+        youWinRound: (r) => `Round ${r} WIN!`,
+        youLoseRound: (r) => `Round ${r} LOSE!`,
+        roundWinDesc: 'Opponent HP hit 0. You win this round. Continue playing?',
+        roundLoseDesc: 'Your HP hit 0. You lose this round. Continue playing?',
+        waitingRematch: 'Ready! Waiting for opponent...',
+        opponentDeclined: 'Opponent ended the match.',
+        matchEnded: 'Match ended',
+        continueBtn: 'Continue',
+        endMatchBtn: 'End Match',
+        nextRoundMsg: (r) => `Round ${r} started! HP reset`,
         needArFirst: 'Start AR camera before enabling detection',
         loadingModel: 'Loading detection model...',
         modelFail: 'Failed to load model',
@@ -374,6 +402,7 @@
     const scoreEl = document.getElementById('score');
     const hpValEl = document.getElementById('hp-val');
     const hpBarEl = document.getElementById('hp-bar');
+    const roundInfoEl = document.getElementById('round-info');
     const pvpStateEl = document.getElementById('pvp-state');
     const statusEl = document.getElementById('status-msg');
     const hitMarkerEl = document.getElementById('hit-marker');
@@ -386,6 +415,12 @@
     const btnHost = document.getElementById('btn-host');
     const btnJoin = document.getElementById('btn-join');
     const btnCloseModal = document.getElementById('btn-close-modal');
+
+    const roundModal = document.getElementById('round-modal');
+    const roundResultTitle = document.getElementById('round-result-title');
+    const roundResultDesc = document.getElementById('round-result-desc');
+    const btnContinueRound = document.getElementById('btn-continue-round');
+    const btnEndMatch = document.getElementById('btn-end-match');
 
     const btnWeapon = document.getElementById('btn-weapon');
     const btnFireMode = document.getElementById('btn-firemode');
@@ -425,9 +460,17 @@
       if (navigator.vibrate) navigator.vibrate([120, 50, 200]);
     }
 
-    // --- 玩家血量與 PeerJS 連線 ---
+    // --- 玩家血量、回合制與 PeerJS 連線 ---
+    const WEAPON = { GLOCK: 'glock', AR15: 'ar15', FRAG: 'frag', FLASH: 'flash' };
+    const GUN_DMG = { glock: 16, ar15: 26 };
+    let currentWeapon = WEAPON.GLOCK;
+
     let playerHp = 100;
     let invulnTimer = 0;
+    let roundNumber = 1;
+    let roundLocked = false;
+    let myRematchChoice = null; // null | true | false
+    let oppRematchChoice = null;
     let peer = null;
     let conn = null;
 
@@ -435,50 +478,137 @@
       hpValEl.textContent = Math.max(0, playerHp);
       hpBarEl.style.width = `${Math.max(0, playerHp)}%`;
       hpBarEl.style.background = playerHp > 50 ? '#22c55e' : (playerHp > 25 ? '#eab308' : '#ef4444');
+      roundInfoEl.textContent = `R${roundNumber}`;
     }
 
-    function onReceiveHit(dmg, weapon) {
-      if (invulnTimer > 0) return;
+    function openRoundModal(iWon) {
+      roundResultTitle.textContent = iWon ? t().youWinRound(roundNumber) : t().youLoseRound(roundNumber);
+      roundResultTitle.className = iWon ? 'result-win' : 'result-lose';
+      roundResultDesc.textContent = iWon ? t().roundWinDesc : t().roundLoseDesc;
+      btnContinueRound.disabled = false;
+      btnEndMatch.disabled = false;
+      roundModal.classList.add('show');
+    }
+
+    function resetForNextRound() {
+      roundNumber++;
+      playerHp = 100;
+      invulnTimer = 0;
+      roundLocked = false;
+      myRematchChoice = null;
+      oppRematchChoice = null;
+      ammoMap = { glock: 15, ar15: 30, frag: 3, flash: 3 };
+      trackedWounds.length = 0;
+      bloodParticles.length = 0;
+      arVehicleFires.length = 0;
+      firePlumes.length = 0;
+      smokeClouds.length = 0;
+      updateHpUI();
+      updateWeaponUI();
+      roundModal.classList.remove('show');
+      showStatus(t().nextRoundMsg(roundNumber), 2200);
+    }
+
+    function endMatchCleanup(reasonMsg) {
+      roundModal.classList.remove('show');
+      if (conn) { try { conn.close(); } catch {} conn = null; }
+      roundLocked = false;
+      myRematchChoice = null;
+      oppRematchChoice = null;
+      pvpStateEl.textContent = t().pvpClosed;
+      pvpStateEl.style.color = '#94a3b8';
+      btnPvp.classList.remove('connected');
+      btnPvp.textContent = t().btnPvp;
+      if (reasonMsg) showStatus(reasonMsg, 2200);
+    }
+
+    function checkRematchSync() {
+      if (myRematchChoice === false || oppRematchChoice === false) {
+        endMatchCleanup(t().opponentDeclined);
+        return;
+      }
+      if (myRematchChoice === true && oppRematchChoice === true) {
+        resetForNextRound();
+      }
+    }
+
+    function onReceiveHit(dmg, weapon, isGrenade = false) {
+      if (roundLocked || invulnTimer > 0) return;
       invulnTimer = 0.12;
-      playerHp = Math.max(0, playerHp - dmg);
+      const finalDmg = isGrenade ? dmg * 3 : dmg;
+      playerHp = Math.max(0, playerHp - finalDmg);
       updateHpUI();
       damageFlashEl.style.opacity = '1';
       setTimeout(() => { damageFlashEl.style.opacity = '0'; }, 180);
-      if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
-      showStatus(t().hitBy(weapon, dmg), 1000);
-      if (playerHp <= 0) {
-        if (conn && conn.open) conn.send({ type: 'DEAD' });
-        showStatus(t().youDied, 2000);
-        setTimeout(() => { playerHp = 100; updateHpUI(); showStatus(t().respawned, 1000); }, 2000);
+      if (navigator.vibrate) navigator.vibrate(isGrenade ? [160, 60, 220] : [80, 40, 80]);
+      showStatus(t().hitBy(weapon, finalDmg), 1100);
+      if (playerHp <= 0 && !roundLocked) {
+        roundLocked = true;
+        stopAutoFire();
+        myRematchChoice = null;
+        oppRematchChoice = null;
+        if (conn && conn.open) conn.send({ type: 'ROUND_END', loser: 'me', round: roundNumber });
+        openRoundModal(false);
       }
     }
 
     function bindConnection(c) {
       conn = c;
       conn.on('open', () => {
+        roundNumber = 1;
+        playerHp = 100;
+        roundLocked = false;
+        myRematchChoice = null;
+        oppRematchChoice = null;
+        updateHpUI();
         pvpStateEl.textContent = t().pvpConnected;
         pvpStateEl.style.color = '#4ade80';
         btnPvp.classList.add('connected');
         btnPvp.textContent = t().btnPvpConnected;
         pvpModal.classList.remove('show');
-        showStatus(t().connectedMsg, 2000);
+        showStatus(t().connectedMsg(roundNumber), 2000);
       });
       conn.on('data', (data) => {
         if (!data || !data.type) return;
-        if (data.type === 'HIT') onReceiveHit(data.dmg || 20, data.weapon || 'gun');
-        else if (data.type === 'FLASH') {
+        if (data.type === 'HIT') {
+          onReceiveHit(data.dmg || 20, data.weapon || 'gun', !!data.isGrenade);
+        } else if (data.type === 'FLASH') {
           triggerFlashbangStun(1.0);
           showStatus(t().flashedByEnemy, 1800);
-        } else if (data.type === 'DEAD') showStatus(t().enemyDown, 2200);
+        } else if (data.type === 'ROUND_END') {
+          if (!roundLocked) {
+            roundLocked = true;
+            stopAutoFire();
+            myRematchChoice = null;
+            oppRematchChoice = null;
+            openRoundModal(true);
+          }
+        } else if (data.type === 'REMATCH_CHOICE') {
+          oppRematchChoice = !!data.continueGame;
+          checkRematchSync();
+        } else if (data.type === 'END_MATCH') {
+          endMatchCleanup(t().opponentDeclined);
+        }
       });
       conn.on('close', () => {
-        pvpStateEl.textContent = t().pvpClosed;
-        pvpStateEl.style.color = '#94a3b8';
-        btnPvp.classList.remove('connected');
-        btnPvp.textContent = t().btnPvp;
-        conn = null;
+        endMatchCleanup(t().pvpClosed);
       });
     }
+
+    btnContinueRound.addEventListener('click', () => {
+      myRematchChoice = true;
+      btnContinueRound.disabled = true;
+      btnEndMatch.disabled = true;
+      roundResultDesc.textContent = t().waitingRematch;
+      if (conn && conn.open) conn.send({ type: 'REMATCH_CHOICE', continueGame: true });
+      checkRematchSync();
+    });
+
+    btnEndMatch.addEventListener('click', () => {
+      myRematchChoice = false;
+      if (conn && conn.open) conn.send({ type: 'END_MATCH' });
+      endMatchCleanup(t().matchEnded);
+    });
 
     btnPvp.addEventListener('click', () => pvpModal.classList.add('show'));
     btnCloseModal.addEventListener('click', () => pvpModal.classList.remove('show'));
@@ -504,11 +634,9 @@
       peer.on('error', (err) => showStatus(t().joinFail(err.type), 2500));
     });
 
-    // --- 武器狀態（Glock 19 / AR-15 單連發 / 手榴彈 / 閃光彈） ---
-    const WEAPON = { GLOCK: 'glock', AR15: 'ar15', FRAG: 'frag', FLASH: 'flash' };
+    // --- 武器狀態 ---
     const WEAPON_ORDER = [WEAPON.GLOCK, WEAPON.AR15, WEAPON.FRAG, WEAPON.FLASH];
-    let currentWeapon = WEAPON.GLOCK;
-    let arAutoMode = false; // false = 單發, true = 連發
+    let arAutoMode = false;
     let eotechEnabled = true;
     let ammoMap = { glock: 15, ar15: 30, frag: 3, flash: 3 };
     const maxAmmoMap = { glock: 15, ar15: 30, frag: 3, flash: 3 };
@@ -920,7 +1048,7 @@
       scene.add(group); impactEffects.push({ group, ring, sparks, life: 0.36, maxLife: 0.36 });
     }
 
-    // --- 血霧與傷口 + AR 獨立車輛追蹤（含汽車/機車/卡車/公車） ---
+    // --- 血霧與傷口 + AR 獨立車輛追蹤 ---
     const bloodParticles = [], trackedWounds = [], trackedVehicles = [], arVehicleFires = [], firePlumes = [], smokeClouds = [];
     let cocoModel = null, lastDetections = [], nextTrackId = 1, flashOverlayAlpha = 0;
     const livingClasses = new Set(['person', 'dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'bear', 'zebra', 'giraffe']);
@@ -1031,7 +1159,8 @@
           }
         }
 
-        // AR 偵測範圍傷害：生物流血＋傷口；汽車/機車/卡車/公車爆炸起火
+        const baseGunDmg = GUN_DMG.ar15; // 手榴彈傷害為槍擊的 3 倍
+        const fragDmg = baseGunDmg * 3;
         if (arActive && detectActive && lastDetections.length > 0 && inFront) {
           const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
           const sw = fxCanvas.width, sh = fxCanvas.height;
@@ -1050,8 +1179,8 @@
               if (livingClasses.has(d.class)) {
                 spawnBloodMist(dcx, dcy, 150);
                 addTrackedWound(d.class, dcx, dcy, rx, ry, rw, rh);
-                if (d.class === 'person' && conn && conn.open) {
-                  conn.send({ type: 'HIT', dmg: 85, weapon: 'M67 Frag' });
+                if (d.class === 'person' && conn && conn.open && !roundLocked) {
+                  conn.send({ type: 'HIT', dmg: fragDmg, weapon: 'M67 Frag', isGrenade: false });
                 }
               } else if (vehicleClasses.has(d.class)) {
                 const tv = matchOrCreateVehicleTrack(d.class, rx, ry, rw, rh);
@@ -1067,7 +1196,7 @@
         const onScreen = inFront && sx >= -120 && sx <= fxCanvas.width + 120 && sy >= -120 && sy <= fxCanvas.height + 120;
         triggerFlashbangStun(onScreen ? 0.95 : 0.35);
         showStatus(t().flashBoom, 1400);
-        if (conn && conn.open) {
+        if (conn && conn.open && !roundLocked) {
           conn.send({ type: 'FLASH' });
         }
       }
@@ -1171,6 +1300,8 @@
       btnHost.textContent = tr.host;
       btnJoin.textContent = tr.join;
       btnCloseModal.textContent = tr.cancel;
+      btnContinueRound.textContent = tr.continueBtn;
+      btnEndMatch.textContent = tr.endMatchBtn;
       tipText.textContent = tr.tip;
       if (conn && conn.open) pvpStateEl.textContent = tr.pvpConnected;
       else pvpStateEl.textContent = tr.pvpDisconnected;
@@ -1227,6 +1358,8 @@
     let autoFireTimer = null;
 
     function performShotOrThrow() {
+      if (roundLocked) return;
+
       if (currentWeapon === WEAPON.FRAG || currentWeapon === WEAPON.FLASH) {
         if (ammoMap[currentWeapon] <= 0) {
           playMagLatchSound('dry');
@@ -1250,7 +1383,7 @@
       ammoMap[currentWeapon]--;
       ammoEl.textContent = ammoMap[currentWeapon];
       const isRifle = currentWeapon === WEAPON.AR15;
-      const dmg = isRifle ? 26 : 16;
+      const dmg = isRifle ? GUN_DMG.ar15 : GUN_DMG.glock;
       recoilKick = isRifle ? 0.055 : 0.082; slideBack = isRifle ? 0.038 : 0.032;
       muzzleFlashTimer = 0.055;
       muzzleFlashGroup.position.set(0, isRifle ? 0.028 : 0.042, isRifle ? -0.50 : -0.115);
@@ -1258,7 +1391,7 @@
       playGunshot(currentWeapon); ejectShell();
       if (navigator.vibrate) navigator.vibrate(isRifle ? 35 : 32);
 
-      // 1. AR 生物 / 對戰 / 車輛（含摩托車）判定
+      // 1. AR 生物 / 對戰 / 車輛判定
       if (arActive && detectActive && lastDetections.length > 0) {
         const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
         const sw = window.innerWidth, sh = window.innerHeight;
@@ -1276,8 +1409,8 @@
             if (livingClasses.has(d.class)) {
               spawnBloodMist(cx, cy, 115);
               addTrackedWound(d.class, cx, cy, bx * scale + offsetX, by * scale + offsetY, bw * scale, bh * scale);
-              if (d.class === 'person' && conn && conn.open) {
-                conn.send({ type: 'HIT', dmg, weapon: isRifle ? 'AR-15' : 'Glock 19' });
+              if (d.class === 'person' && conn && conn.open && !roundLocked) {
+                conn.send({ type: 'HIT', dmg, weapon: isRifle ? 'AR-15' : 'Glock 19', isGrenade: false });
                 showStatus(t().hitEnemy(dmg), 900);
               } else {
                 showStatus(t().hitEntity(d.class), 900);
