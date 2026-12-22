@@ -28,10 +28,18 @@
     #hp-bar { width: 100%; height: 100%; background: #22c55e; transition: width 0.15s, background 0.2s; }
 
     .btn-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; pointer-events: auto; max-width: 62%; }
-    .btn {
+    .btn, .select-weapon {
       background: rgba(30, 41, 59, 0.85); color: #fff;
       border: 1px solid rgba(255,255,255,0.22); border-radius: 10px;
       padding: 6px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .select-weapon {
+      appearance: none; -webkit-appearance: none;
+      padding-right: 22px;
+      background-image: linear-gradient(45deg, transparent 50%, #38bdf8 50%), linear-gradient(135deg, #38bdf8 50%, transparent 50%);
+      background-position: calc(100% - 12px) 55%, calc(100% - 7px) 55%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
     }
     .btn.active { background: #0284c7; border-color: #38bdf8; }
     .btn.connected { background: #16a34a; border-color: #4ade80; }
@@ -190,14 +198,14 @@
   <div class="hud-top">
     <div class="panel stats">
       <span id="lbl-weapon" style="color:#e2e8f0;">武器：</span><span id="weapon-name">Glock 19 + RMR</span><br/>
-      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span>　<span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
+      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span> <span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
       HP：<span id="hp-val">100</span> <span id="round-info" style="color:#fbbf24;font-size:11px;">R1</span> <span id="pvp-state" style="color:#94a3b8;font-size:10px;">(未連線)</span>
       <div class="hp-bar-wrap"><div id="hp-bar"></div></div>
     </div>
     <div class="btn-row">
       <button id="btn-lang" class="btn">EN</button>
       <button id="btn-pvp" class="btn">連線對戰</button>
-      <button id="btn-weapon" class="btn">切 AR-15</button>
+      <select id="weapon-select" class="select-weapon" aria-label="Weapon selector"></select>
       <button id="btn-optic" class="btn active">EOTech 開</button>
       <button id="btn-ar" class="btn">開啟 AR</button>
       <button id="btn-detect" class="btn">生物/車輛</button>
@@ -275,11 +283,6 @@
         pvpConnected: '(已連線)',
         btnPvp: '連線對戰',
         btnPvpConnected: '已連線',
-        nextToAR: '切 AR-15',
-        nextToM14: '切 M14',
-        nextToFrag: '切手榴彈',
-        nextToFlash: '切閃光彈',
-        nextToGlock: '切 Glock 19',
         semiMode: '單發',
         autoMode: '連發',
         eotechOn: 'EOTech 開',
@@ -343,6 +346,9 @@
         gyroDenied: '體感權限被拒',
         gyroErr: '無法取得體感權限',
         gyroOn: '體感瞄準已開啟',
+        glockName: 'Glock 19 + RMR',
+        ar15OpticName: 'AR-15 + EOTech',
+        ar15IronName: 'AR-15',
         m14Name: 'M14 半自動狙擊 (3X)',
         fragName: 'M67 破片手榴彈',
         flashName: 'M84 閃光彈'
@@ -360,11 +366,6 @@
         pvpConnected: '(Connected)',
         btnPvp: 'PvP',
         btnPvpConnected: 'Connected',
-        nextToAR: 'To AR-15',
-        nextToM14: 'To M14',
-        nextToFrag: 'To Frag',
-        nextToFlash: 'To Flash',
-        nextToGlock: 'To Glock 19',
         semiMode: 'SEMI',
         autoMode: 'AUTO',
         eotechOn: 'EOTech ON',
@@ -428,6 +429,9 @@
         gyroDenied: 'Gyro permission denied',
         gyroErr: 'Gyro permission unavailable',
         gyroOn: 'Gyro aiming ON',
+        glockName: 'Glock 19 + RMR',
+        ar15OpticName: 'AR-15 + EOTech',
+        ar15IronName: 'AR-15',
         m14Name: 'M14 DMR (3X)',
         fragName: 'M67 Frag Grenade',
         flashName: 'M84 Flashbang'
@@ -475,7 +479,7 @@
     const btnContinueRound = document.getElementById('btn-continue-round');
     const btnEndMatch = document.getElementById('btn-end-match');
 
-    const btnWeapon = document.getElementById('btn-weapon');
+    const weaponSelect = document.getElementById('weapon-select');
     const btnFireMode = document.getElementById('btn-firemode');
     const fireModeLabel = document.getElementById('firemode-label');
     const btnOptic = document.getElementById('btn-optic');
@@ -987,7 +991,7 @@
     const rmrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeDotTexture(false), transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
     rmrDot.position.set(0, rWinY, rWinZ - 0.004); rmrDot.scale.set(0.011, 0.011, 1); glockSlide.add(rmrDot);
 
-    // 2. AR-15 + EOTech（已移除 3X 放大鏡）
+    // 2. AR-15 + EOTech
     const ar15Group = new THREE.Group(); ar15Group.visible = false; gunPivot.add(ar15Group);
     const aUpper = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.044, 0.19), matMetalDark); aUpper.position.set(0, 0.032, 0.02);
     const aLower = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.038, 0.15), matPolymer); aLower.position.set(0, -0.004, 0.03);
@@ -1353,6 +1357,34 @@
     canvas.addEventListener('pointerup', () => { dragging = false; });
     canvas.addEventListener('pointercancel', () => { dragging = false; });
 
+    function populateWeaponSelect() {
+      const tr = t();
+      const labels = {
+        [WEAPON.GLOCK]: tr.glockName,
+        [WEAPON.AR15]: eotechEnabled ? tr.ar15OpticName : tr.ar15IronName,
+        [WEAPON.M14]: tr.m14Name,
+        [WEAPON.FRAG]: tr.fragName,
+        [WEAPON.FLASH]: tr.flashName
+      };
+      weaponSelect.innerHTML = '';
+      for (const w of WEAPON_ORDER) {
+        const opt = document.createElement('option');
+        opt.value = w;
+        opt.textContent = labels[w];
+        if (w === currentWeapon) opt.selected = true;
+        weaponSelect.appendChild(opt);
+      }
+    }
+
+    function selectWeapon(nextWeapon) {
+      if (!WEAPON_ORDER.includes(nextWeapon)) return;
+      stopAutoFire();
+      currentWeapon = nextWeapon;
+      reloadState = 'idle';
+      updateWeaponUI();
+      playMagLatchSound('in');
+    }
+
     function updateWeaponUI() {
       const tr = t();
       const isGlock = currentWeapon === WEAPON.GLOCK;
@@ -1369,22 +1401,13 @@
       fragHoldGroup.visible = isFrag && ammoMap.frag > 0;
       flashHoldGroup.visible = isFlash && ammoMap.flash > 0;
 
-      if (isGlock) {
-        weaponNameEl.textContent = 'Glock 19 + RMR';
-        btnWeapon.textContent = tr.nextToAR;
-      } else if (isAR) {
-        weaponNameEl.textContent = eotechEnabled ? 'AR-15 + EOTech' : 'AR-15';
-        btnWeapon.textContent = tr.nextToM14;
-      } else if (isM14) {
-        weaponNameEl.textContent = tr.m14Name;
-        btnWeapon.textContent = tr.nextToFrag;
-      } else if (isFrag) {
-        weaponNameEl.textContent = tr.fragName;
-        btnWeapon.textContent = tr.nextToFlash;
-      } else {
-        weaponNameEl.textContent = tr.flashName;
-        btnWeapon.textContent = tr.nextToGlock;
-      }
+      if (isGlock) weaponNameEl.textContent = tr.glockName;
+      else if (isAR) weaponNameEl.textContent = eotechEnabled ? tr.ar15OpticName : tr.ar15IronName;
+      else if (isM14) weaponNameEl.textContent = tr.m14Name;
+      else if (isFrag) weaponNameEl.textContent = tr.fragName;
+      else weaponNameEl.textContent = tr.flashName;
+
+      populateWeaponSelect();
 
       btnFireMode.style.display = isAR ? 'inline-flex' : 'none';
       fireModeLabel.textContent = arAutoMode ? tr.autoMode : tr.semiMode;
@@ -1430,14 +1453,10 @@
 
     btnOptic.style.display = 'none';
     btnFireMode.style.display = 'none';
+    populateWeaponSelect();
 
-    btnWeapon.addEventListener('click', () => {
-      stopAutoFire();
-      const idx = WEAPON_ORDER.indexOf(currentWeapon);
-      currentWeapon = WEAPON_ORDER[(idx + 1) % WEAPON_ORDER.length];
-      reloadState = 'idle';
-      updateWeaponUI();
-      playMagLatchSound('in');
+    weaponSelect.addEventListener('change', (e) => {
+      selectWeapon(e.target.value);
     });
 
     btnFireMode.addEventListener('click', () => {
