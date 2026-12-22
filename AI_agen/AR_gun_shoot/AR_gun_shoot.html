@@ -320,9 +320,9 @@
         endMatchBtn: '結束對戰',
         nextRoundMsg: (r) => `第 ${r} 回合開始！HP 已重置`,
         needArFirst: '請先開啟後鏡頭 AR 再啟用偵測',
-        loadingModel: '正在載入偵測模型…',
+        loadingModel: '正在載入輕量偵測模型…',
         modelFail: '模型載入失敗',
-        detectOn: '已啟用生物與車輛偵測（近距補強）',
+        detectOn: '已啟用單次輕量偵測（自適應節流）',
         ejectMag: '退彈匣…',
         insertMag: '插入新彈匣…',
         racked: '上膛完成',
@@ -403,9 +403,9 @@
         endMatchBtn: 'End Match',
         nextRoundMsg: (r) => `Round ${r} started! HP reset`,
         needArFirst: 'Start AR camera before enabling detection',
-        loadingModel: 'Loading detection model...',
+        loadingModel: 'Loading lite detection model...',
         modelFail: 'Failed to load model',
-        detectOn: 'Detection active (close-range boost)',
+        detectOn: 'Lite single-pass AI active (adaptive throttle)',
         ejectMag: 'Ejecting mag...',
         insertMag: 'Inserting mag...',
         racked: 'Slide racked',
@@ -1112,7 +1112,8 @@
       group.add(ring);
       const sparks = [];
       const sGeo = new THREE.SphereGeometry(0.016, 6, 6);
-      for (let i = 0; i < 10; i++) {
+      const sparkCount = detectActive ? 6 : 10;
+      for (let i = 0; i < sparkCount; i++) {
         const m = new THREE.Mesh(sGeo, new THREE.MeshBasicMaterial({ color: isHit ? 0xff6b6b : 0xffd166, transparent: true, opacity: 1 }));
         const vel = new THREE.Vector3((Math.random() - 0.5) * 4.5, (Math.random() - 0.2) * 4.5, (Math.random() - 0.5) * 4.5 + 1.5);
         group.add(m); sparks.push({ mesh: m, vel });
@@ -1128,10 +1129,11 @@
 
     const detectCanvas = document.createElement('canvas');
     const detectCtx = detectCanvas.getContext('2d', { willReadFrequently: true });
-    let isDetecting = false;
+    let isDetecting = false, detectTimer = null;
 
     function spawnBloodMist(x, y, count = 115) {
-      for (let i = 0; i < count; i++) {
+      const actualCount = detectActive ? Math.max(36, Math.round(count * 0.62)) : count;
+      for (let i = 0; i < actualCount; i++) {
         const angle = Math.random() * Math.PI * 2;
         const burst = Math.pow(Math.random(), 0.55);
         const speed = 4.5 + burst * 20.0;
@@ -1169,11 +1171,13 @@
       screenShake = 0.065; flashOverlayAlpha = 0.58; playExplosionSound();
       if (withFireTrack && box) showStatus(t().exploded(box.cls), 1800);
       const w = box ? box.w : 120, h = box ? box.h : 120;
-      for (let i = 0; i < 46; i++) {
+      const fireCount = detectActive ? 28 : 46;
+      const smokeCount = detectActive ? 16 : 26;
+      for (let i = 0; i < fireCount; i++) {
         const ang = Math.random() * Math.PI * 2, spd = 2.5 + Math.random() * 14.5;
         firePlumes.push({ x: cx + (Math.random() - 0.5) * w * 0.25, y: cy + (Math.random() - 0.5) * h * 0.25, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 2.4, angle: ang, len: 16 + Math.random() * 36, wid: 5 + Math.random() * 10, life: 0.26 + Math.random() * 0.36, maxLife: 0.62 });
       }
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < smokeCount; i++) {
         const ang = Math.random() * Math.PI * 2, spd = 1.2 + Math.random() * 5.5;
         smokeClouds.push({ x: cx + (Math.random() - 0.5) * w * 0.35, y: cy + (Math.random() - 0.5) * h * 0.25, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.9, r: 20 + Math.random() * 34, grow: 24 + Math.random() * 28, rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 1.6, life: 1.1 + Math.random() * 1.2, maxLife: 2.3 });
       }
@@ -1268,32 +1272,35 @@
       }
     }
 
-    // --- 單飛縮圖 + 近距中央裁切補強偵測 ---
-    function iouBox(a, b) {
-      const [ax, ay, aw, ah] = a, [bx, by, bw, bh] = b;
-      const ix1 = Math.max(ax, bx), iy1 = Math.max(ay, by);
-      const ix2 = Math.min(ax + aw, bx + bw), iy2 = Math.min(ay + ah, by + bh);
-      if (ix2 <= ix1 || iy2 <= iy1) return 0;
-      const inter = (ix2 - ix1) * (iy2 - iy1);
-      return inter / Math.max(1, aw * ah + bw * bh - inter);
+    // --- 單次輕量推論 + 自適應節流 ---
+    function scheduleNextDetection(delayMs = 300) {
+      clearTimeout(detectTimer);
+      if (!detectActive || !arActive) return;
+      detectTimer = setTimeout(runDetectionLoop, delayMs);
     }
 
     async function runDetectionLoop() {
-      if (!detectActive || !arActive || !cocoModel || isDetecting || video.readyState < 2) return;
+      if (!detectActive || !arActive || !cocoModel) return;
+      if (isDetecting || video.readyState < 2) {
+        scheduleNextDetection(320);
+        return;
+      }
       isDetecting = true;
+      const t0 = performance.now();
+      let nextDelay = 300;
       try {
         const vw = video.videoWidth, vh = video.videoHeight;
-        const maxSide = 480;
+        const maxSide = 352;
         const ratio = Math.min(1, maxSide / Math.max(vw, vh));
         const dw = Math.max(1, Math.round(vw * ratio));
         const dh = Math.max(1, Math.round(vh * ratio));
         detectCanvas.width = dw; detectCanvas.height = dh;
         detectCtx.drawImage(video, 0, 0, dw, dh);
 
-        const fullPreds = await cocoModel.detect(detectCanvas, 16, 0.22);
+        const preds = await cocoModel.detect(detectCanvas, 12, 0.26);
         const merged = [];
-        for (const p of fullPreds) {
-          if ((livingClasses.has(p.class) || vehicleClasses.has(p.class)) && p.score >= 0.22) {
+        for (const p of preds) {
+          if ((livingClasses.has(p.class) || vehicleClasses.has(p.class)) && p.score >= 0.26) {
             merged.push({
               class: p.class,
               score: p.score,
@@ -1301,44 +1308,37 @@
             });
           }
         }
-
-        const cw = Math.round(vw * 0.65), ch = Math.round(vh * 0.65);
-        const cx0 = Math.round((vw - cw) * 0.5), cy0 = Math.round((vh - ch) * 0.5);
-        const cRatio = Math.min(1, 384 / Math.max(cw, ch));
-        const cdw = Math.max(1, Math.round(cw * cRatio)), cdh = Math.max(1, Math.round(ch * cRatio));
-        detectCanvas.width = cdw; detectCanvas.height = cdh;
-        detectCtx.drawImage(video, cx0, cy0, cw, ch, 0, 0, cdw, cdh);
-        const cropPreds = await cocoModel.detect(detectCanvas, 10, 0.20);
-        for (const p of cropPreds) {
-          if (!livingClasses.has(p.class) && !vehicleClasses.has(p.class)) continue;
-          const mapped = [
-            cx0 + p.bbox[0] / cRatio,
-            cy0 + p.bbox[1] / cRatio,
-            p.bbox[2] / cRatio,
-            p.bbox[3] / cRatio
-          ];
-          const dup = merged.find(m => m.class === p.class && iouBox(m.bbox, mapped) > 0.45);
-          if (!dup) merged.push({ class: p.class, score: p.score, bbox: mapped });
-          else if (p.score > dup.score) { dup.score = p.score; dup.bbox = mapped; }
-        }
         lastDetections = merged;
-      } catch {}
-      finally { isDetecting = false; }
+        const elapsed = performance.now() - t0;
+        nextDelay = Math.max(280, Math.min(1200, Math.round(elapsed * 1.6)));
+      } catch {
+        nextDelay = 500;
+      } finally {
+        isDetecting = false;
+        scheduleNextDetection(nextDelay);
+      }
     }
-    setInterval(runDetectionLoop, 260);
 
     btnDetect.addEventListener('click', async () => {
       if (!arActive) { showStatus(t().needArFirst, 2600); return; }
       if (!detectActive) {
         if (!cocoModel) {
           showStatus(t().loadingModel, 4000);
-          try { cocoModel = await cocoSsd.load({ base: 'mobilenet_v2' }); }
-          catch { try { cocoModel = await cocoSsd.load(); } catch { showStatus(t().modelFail, 3000); return; } }
+          try { cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' }); }
+          catch {
+            try { cocoModel = await cocoSsd.load({ base: 'mobilenet_v2' }); }
+            catch {
+              try { cocoModel = await cocoSsd.load(); }
+              catch { showStatus(t().modelFail, 3000); return; }
+            }
+          }
         }
         detectActive = true; btnDetect.classList.add('active');
         showStatus(t().detectOn, 2000);
+        scheduleNextDetection(80);
       } else {
-        detectActive = false; lastDetections = []; trackedWounds.length = 0; trackedVehicles.length = 0; arVehicleFires.length = 0;
+        detectActive = false; clearTimeout(detectTimer);
+        lastDetections = []; trackedWounds.length = 0; trackedVehicles.length = 0; arVehicleFires.length = 0;
         btnDetect.classList.remove('active');
       }
     });
@@ -1610,13 +1610,14 @@
         video.style.display = 'block'; rangeGroup.visible = false;
         arActive = true; btnAR.classList.add('active'); btnAR.textContent = t().arOn;
         showStatus(t().arStarted, 2000);
+        if (detectActive) scheduleNextDetection(100);
       } catch (err) { showStatus(t().camErr(err.name || 'Denied'), 4000); }
     }
     btnAR.addEventListener('click', () => {
       if (arActive) {
         const s = video.srcObject; if (s) s.getTracks().forEach(t => t.stop());
         video.srcObject = null; video.style.display = 'none';
-        rangeGroup.visible = true; arActive = false; detectActive = false;
+        rangeGroup.visible = true; arActive = false; detectActive = false; clearTimeout(detectTimer);
         trackedWounds.length = 0; trackedVehicles.length = 0; arVehicleFires.length = 0;
         btnDetect.classList.remove('active'); btnAR.classList.remove('active'); btnAR.textContent = t().arOff;
       } else { startAR(); }
@@ -1825,10 +1826,10 @@
         if (vf.burnLife <= 0 || out || vf.lostTimer > 0.75) { arVehicleFires.splice(i, 1); continue; }
         vf.emitTimer -= dt;
         if (vf.emitTimer <= 0) {
-          vf.emitTimer = 0.055;
+          vf.emitTimer = detectActive ? 0.095 : 0.055;
           const fx = vf.x + vf.w * (0.2 + Math.random() * 0.6), fy = vf.y + vf.h * (0.45 + Math.random() * 0.35);
           firePlumes.push({ x: fx, y: fy, vx: (Math.random() - 0.5) * 1.1, vy: -2.4 - Math.random() * 2.8, angle: -Math.PI / 2 + (Math.random() - 0.5) * 0.45, len: 14 + Math.random() * 22, wid: 5 + Math.random() * 9, life: 0.22 + Math.random() * 0.22, maxLife: 0.44 });
-          if (Math.random() < 0.55) smokeClouds.push({ x: fx + (Math.random() - 0.5) * 12, y: vf.y + vf.h * 0.25, vx: (Math.random() - 0.5) * 1.2, vy: -1.8 - Math.random() * 1.8, r: 14 + Math.random() * 18, grow: 20 + Math.random() * 22, rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 1.2, life: 1.0 + Math.random() * 1.0, maxLife: 2.0 });
+          if (Math.random() < (detectActive ? 0.35 : 0.55)) smokeClouds.push({ x: fx + (Math.random() - 0.5) * 12, y: vf.y + vf.h * 0.25, vx: (Math.random() - 0.5) * 1.2, vy: -1.8 - Math.random() * 1.8, r: 14 + Math.random() * 18, grow: 20 + Math.random() * 22, rot: Math.random() * Math.PI * 2, vRot: (Math.random() - 0.5) * 1.2, life: 1.0 + Math.random() * 1.0, maxLife: 2.0 });
         }
       }
 
