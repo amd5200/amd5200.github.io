@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f1419" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="AR 射擊" />
+  <link rel="icon" type="image/jpeg" href="./gun.jpg?v=2" />
+  <link rel="shortcut icon" type="image/jpeg" href="./gun.jpg?v=2" />
+  <link rel="apple-touch-icon" href="./gun.jpg?v=2" />
   <title>Glock 19 / AR-15 / M14 / 投擲物 AR 射擊（完整打靶 + PeerJS 雙人對戰版）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -198,7 +204,7 @@
   <div class="hud-top">
     <div class="panel stats">
       <span id="lbl-weapon" style="color:#e2e8f0;">武器：</span><span id="weapon-name">Glock 19 + RMR</span><br/>
-      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span> <span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
+      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span>　<span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
       HP：<span id="hp-val">100</span> <span id="round-info" style="color:#fbbf24;font-size:11px;">R1</span> <span id="pvp-state" style="color:#94a3b8;font-size:10px;">(未連線)</span>
       <div class="hp-bar-wrap"><div id="hp-bar"></div></div>
     </div>
@@ -509,7 +515,6 @@
       triggerHitMarker._t = setTimeout(() => hitMarkerEl.classList.remove('show'), 140);
     }
 
-    // --- 閃光彈致盲效果 ---
     let stunAlpha = 0;
     function triggerFlashbangStun(intensity = 1.0) {
       stunAlpha = Math.min(1.0, Math.max(stunAlpha, intensity));
@@ -517,7 +522,6 @@
       if (navigator.vibrate) navigator.vibrate([120, 50, 200]);
     }
 
-    // --- 玩家血量、回合制與 PeerJS 連線 ---
     const WEAPON = { GLOCK: 'glock', AR15: 'ar15', M14: 'm14', FRAG: 'frag', FLASH: 'flash' };
     const GUN_DMG = { glock: 16, ar15: 26, m14: 48 };
     let currentWeapon = WEAPON.GLOCK;
@@ -691,7 +695,6 @@
       peer.on('error', (err) => showStatus(t().joinFail(err.type), 2500));
     });
 
-    // --- 武器狀態 ---
     const WEAPON_ORDER = [WEAPON.GLOCK, WEAPON.AR15, WEAPON.M14, WEAPON.FRAG, WEAPON.FLASH];
     let arAutoMode = false;
     let eotechEnabled = true;
@@ -706,7 +709,6 @@
     let reloadState = 'idle', reloadTimer = 0;
     const MARK_MAX_LIFE = 60.0;
 
-    // --- Web Audio 音效合成 ---
     let audioCtx = null;
     function ensureAudio() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -838,7 +840,6 @@
       else { burst(0.0, 0.025, 3200, 4.0, 0.25, 650); }
     }
 
-    // --- Three.js 初始化 ---
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 100);
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -855,7 +856,6 @@
     rangeGroup.add(grid);
     scene.add(rangeGroup);
 
-    // --- 圓形鐵靶 ---
     const targets = [];
     function spawnTarget(x, y, z) {
       const g = new THREE.Group();
@@ -874,7 +874,6 @@
     spawnTarget(0, 0.45, -6.5);
     spawnTarget(1.5, 0.15, -5.2);
 
-    // --- 3 個白色金屬人形倒靶 ---
     const poppers = [];
     let allPoppersDownTimer = 0;
     function createPopper(x, z) {
@@ -895,7 +894,6 @@
     createPopper(0.0, -4.8);
     createPopper(1.6, -4.4);
 
-    // --- 彈孔系統 ---
     const bulletHoles = [];
     const maxBulletHoles = 45;
     function makeBulletHoleTexture() {
@@ -930,7 +928,6 @@
       if (bulletHoles.length > maxBulletHoles) { const old = bulletHoles.shift(); old.parent.remove(old.mesh); }
     }
 
-    // --- 材質與擬真武器模型 ---
     const matPolymer = new THREE.MeshStandardMaterial({ color: 0x171a1f, roughness: 0.78, metalness: 0.08 });
     const matSlide = new THREE.MeshStandardMaterial({ color: 0x333b46, roughness: 0.28, metalness: 0.82 });
     const matMetalDark = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.34, metalness: 0.76 });
@@ -958,7 +955,6 @@
 
     const gunPivot = new THREE.Group(); camera.add(gunPivot); scene.add(camera);
 
-    // 1. Glock 19 + RMR
     const glockGroup = new THREE.Group(); gunPivot.add(glockGroup);
     const gFrame = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.025, 0.188), matPolymer); gFrame.position.set(0, 0.015, 0);
     const gRail = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.008, 0.055), matPolymer); gRail.position.set(0, -0.001, -0.06);
@@ -991,7 +987,6 @@
     const rmrDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeDotTexture(false), transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
     rmrDot.position.set(0, rWinY, rWinZ - 0.004); rmrDot.scale.set(0.011, 0.011, 1); glockSlide.add(rmrDot);
 
-    // 2. AR-15 + EOTech
     const ar15Group = new THREE.Group(); ar15Group.visible = false; gunPivot.add(ar15Group);
     const aUpper = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.044, 0.19), matMetalDark); aUpper.position.set(0, 0.032, 0.02);
     const aLower = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.038, 0.15), matPolymer); aLower.position.set(0, -0.004, 0.03);
@@ -1020,7 +1015,6 @@
     eotechGroup.add(eoBase, eoHoodTop, eoHoodL, eoHoodR, eoGlass, eoReticle);
     ar15Group.add(eotechGroup);
 
-    // 3. M14 半自動狙擊槍 + 3X 狙擊鏡
     const m14Group = new THREE.Group(); m14Group.visible = false; gunPivot.add(m14Group);
     const m14Stock = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.072, 0.54), matWalnut); m14Stock.position.set(0, 0.002, 0.04);
     const m14Butt = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.115, 0.035), matPolymer); m14Butt.position.set(0, -0.015, 0.30);
@@ -1036,7 +1030,6 @@
     const m14Turret = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.024, 14), matMetalDark); m14Turret.position.set(0, 0.112, -0.01);
     m14Group.add(m14Stock, m14Butt, m14Receiver, m14Barrel, m14FlashHider, m14Mag, m14Bolt, m14ScopeMountL, m14ScopeMountR, m14ScopeTube, m14ScopeBell, m14Turret);
 
-    // 4. M67 破片手榴彈手持模型
     function buildFragMesh() {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 16), matFragGreen);
@@ -1051,7 +1044,6 @@
     }
     const fragHoldGroup = buildFragMesh(); fragHoldGroup.visible = false; gunPivot.add(fragHoldGroup);
 
-    // 5. M84 閃光彈手持模型
     function buildFlashMesh() {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.095, 16), matFlashBody);
@@ -1075,7 +1067,6 @@
     };
     gunPivot.position.copy(poses.glock.hip);
 
-    // 槍口火光
     function makeFlashTexture() {
       const c = document.createElement('canvas'); c.width = 128; c.height = 128;
       const ctx = c.getContext('2d');
@@ -1093,7 +1084,6 @@
     const muzzleLight = new THREE.PointLight(0xffb347, 0, 3.0); muzzleFlashGroup.add(muzzleLight);
     gunPivot.add(muzzleFlashGroup);
 
-    // 拋殼
     const shells = [];
     function ejectShell() {
       const isRifle = currentWeapon === WEAPON.AR15 || currentWeapon === WEAPON.M14;
@@ -1103,7 +1093,6 @@
       shells.push({ mesh, vel: new THREE.Vector3(1.1 + Math.random() * 0.45, 0.95 + Math.random() * 0.45, -0.1 + (Math.random() - 0.5) * 0.3), rotVel: new THREE.Vector3((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, 12 + Math.random() * 10), life: 0.9 });
     }
 
-    // 彈著火花
     const impactEffects = [];
     function spawnImpactEffect(point, normal, isHit) {
       const group = new THREE.Group(); group.position.copy(point);
@@ -1121,7 +1110,6 @@
       scene.add(group); impactEffects.push({ group, ring, sparks, life: 0.36, maxLife: 0.36 });
     }
 
-    // --- 血霧與傷口 + AR 獨立車輛追蹤 ---
     const bloodParticles = [], trackedWounds = [], trackedVehicles = [], arVehicleFires = [], firePlumes = [], smokeClouds = [];
     let cocoModel = null, lastDetections = [], nextTrackId = 1, flashOverlayAlpha = 0;
     const livingClasses = new Set(['person', 'dog', 'cat', 'bird', 'horse', 'sheep', 'cow', 'bear', 'zebra', 'giraffe']);
@@ -1186,7 +1174,6 @@
       }
     }
 
-    // --- 投擲物（手榴彈 / 閃光彈 3 秒引信） ---
     const activeGrenades = [];
     function throwGrenade(type) {
       playThrowWhoosh();
@@ -1272,7 +1259,6 @@
       }
     }
 
-    // --- 單次輕量推論 + 自適應節流 ---
     function scheduleNextDetection(delayMs = 300) {
       clearTimeout(detectTimer);
       if (!detectActive || !arActive) return;
@@ -1343,7 +1329,6 @@
       }
     });
 
-    // --- 瞄準與 UI ---
     let dragging = false, lastX = 0, lastY = 0;
     canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', (e) => {
@@ -1484,7 +1469,6 @@
       reloadState = 'out'; reloadTimer = 0.34; playMagLatchSound('out'); showStatus(t().ejectMag, 550);
     });
 
-    // --- 單發 / 連發 / 投擲執行 ---
     const raycaster = new THREE.Raycaster();
     let autoFireTimer = null;
 
@@ -1595,7 +1579,6 @@
     btnFire.addEventListener('pointerleave', stopAutoFire);
     btnFire.addEventListener('pointercancel', stopAutoFire);
 
-    // --- AR 與體感 ---
     async function startAR() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showStatus(t().needHttps, 4500); return; }
       try {
@@ -1649,7 +1632,6 @@
       renderer.setSize(window.innerWidth, window.innerHeight); resizeFx();
     });
 
-    // --- 主迴圈 ---
     const clock = new THREE.Clock();
     const frustum = new THREE.Frustum();
     const projScreenMatrix = new THREE.Matrix4();
@@ -1665,7 +1647,6 @@
         stunFlashEl.style.opacity = stunAlpha.toFixed(3);
       }
 
-      // M14 3倍狙擊鏡 FOV 縮放（60° -> 20° ≈ 3X）與準心疊加
       const isM14Scoped = currentWeapon === WEAPON.M14 && isADS;
       const targetFov = isM14Scoped ? 20 : 60;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
