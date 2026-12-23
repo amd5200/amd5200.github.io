@@ -1,0 +1,11 @@
+{
+  "name": "AR 射擊對戰",
+  "short_name": "AR 射擊",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
+  "icons": [
+    { "src": "./gun.jpg", "sizes": "512x512", "type": "image/jpeg" }
+  ]
+}
