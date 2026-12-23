@@ -1,7 +1,8 @@
 {
   "name": "AR 射擊對戰",
   "short_name": "AR 射擊",
-  "start_url": "./",
+  "start_url": "./AR_gun_shoot_2.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0f1419",
   "theme_color": "#0f1419",
