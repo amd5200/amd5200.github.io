@@ -10,7 +10,7 @@
   <link rel="shortcut icon" type="image/jpeg" href="./gun.jpg?v=2" />
   <link rel="apple-touch-icon" href="./gun.jpg?v=2" />
   <link rel="manifest" href="./manifest.json" />
-  <title>Glock 19 / AR-15 / M14 / 投擲物 AR 射擊（完整打靶 + PeerJS 雙人對戰版）</title>
+  <title>Glock 19 / AR-15 / M14 / 投擲物 / AI FPV 無人機 AR 射擊</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #0f1419; color: #fff; font-family: system-ui, -apple-system, sans-serif; touch-action: none; }
@@ -278,7 +278,7 @@
     let lang = 'zh';
     const I18N = {
       zh: {
-        title: 'Glock 19 / AR-15 / M14 / 投擲物 AR 射擊（完整打靶 + PeerJS 雙人對戰版）',
+        title: 'Glock 19 / AR-15 / M14 / 投擲物 / AI FPV 無人機 AR 射擊',
         langBtn: 'EN',
         weaponLbl: '武器：',
         ammoLbl: '彈藥：',
@@ -303,12 +303,13 @@
         ads: '舉槍 ADS',
         fire: '射擊',
         throwBtn: '投擲 (3s)',
+        droneBtn: '圈選發射',
         modalTitle: '雙人 PeerJS 對戰連線',
         roomPlaceholder: '輸入4碼房號',
         host: '建立房間',
         join: '加入房間',
         cancel: '取消',
-        tip: '單指拖曳瞄準｜彈孔、傷口與火場離開畫面或逾 1 分鐘會清除',
+        tip: '單指拖曳瞄準｜開啟生物/車輛偵測可用 AI 四軸 FPV 炸彈圈選鎖定',
         peerLoadFail: 'PeerJS 載入失敗，請確認網路',
         roomCreated: (c) => `房間 ${c} 已建立，等對手加入`,
         hostFail: (t) => `建立失敗：${t}`,
@@ -327,15 +328,21 @@
         endMatchBtn: '結束對戰',
         nextRoundMsg: (r) => `第 ${r} 回合開始！HP 已重置`,
         needArFirst: '請先開啟後鏡頭 AR 再啟用偵測',
+        needDetectForDrone: 'AI 四軸 FPV 炸彈需先開啟 AR 與「生物/車輛」偵測',
         loadingModel: '正在載入輕量偵測模型…',
         modelFail: '模型載入失敗',
-        detectOn: '已啟用單次輕量偵測（自適應節流）',
+        detectOn: '已啟用單次輕量偵測（可圈選 AI FPV 目標）',
         ejectMag: '退彈匣…',
         insertMag: '插入新彈匣…',
         racked: '上膛完成',
-        restockedMsg: '手榴彈與閃光彈已補滿',
+        restockedMsg: '手榴彈、閃光彈與 FPV 無人機已補滿',
         emptyMag: '空倉掛機，請按換彈匣',
         noGrenade: '投擲物已用完，請按補投擲物',
+        noDrone: 'AI 四軸 FPV 炸彈已用完，請按補投擲物',
+        droneDragHint: '在畫面上拖曳圈選目標，放開後 FPV 刀影導引飛向目標',
+        droneLocked: (cls) => `AI 鎖定 ${cls}！FPV 刀影突擊中`,
+        droneLockedCoord: 'AI 鎖定座標！FPV 刀影突擊中',
+        droneBoom: '轟！AI 四軸 FPV 無人機炸彈命中引爆',
         threwFrag: '丟出手榴彈！3 秒後引爆',
         threwFlash: '丟出閃光彈！3 秒後引爆',
         fragBoom: '轟！破片手榴彈引爆',
@@ -358,10 +365,11 @@
         ar15IronName: 'AR-15',
         m14Name: 'M14 半自動狙擊 (3X)',
         fragName: 'M67 破片手榴彈',
-        flashName: 'M84 閃光彈'
+        flashName: 'M84 閃光彈',
+        droneName: 'AI 四軸 FPV 炸彈'
       },
       en: {
-        title: 'Glock 19 / AR-15 / M14 / Grenades AR Shooter (Targets + PeerJS 2P PvP)',
+        title: 'Glock 19 / AR-15 / M14 / Grenades / AI FPV Drone AR Shooter',
         langBtn: '中文',
         weaponLbl: 'Weapon: ',
         ammoLbl: 'Ammo: ',
@@ -386,12 +394,13 @@
         ads: 'ADS',
         fire: 'FIRE',
         throwBtn: 'THROW (3s)',
+        droneBtn: 'BOX & LAUNCH',
         modalTitle: '2P PeerJS PvP Match',
         roomPlaceholder: 'Enter 4-digit code',
         host: 'Host',
         join: 'Join',
         cancel: 'Cancel',
-        tip: 'Drag to aim | Holes, wounds & fire clear off-screen or after 1 min',
+        tip: 'Drag to aim | Enable AI Detect to box-lock targets with AI Quad FPV Bomb',
         peerLoadFail: 'PeerJS failed to load, check network',
         roomCreated: (c) => `Room ${c} created, waiting for opponent`,
         hostFail: (t) => `Host failed: ${t}`,
@@ -410,15 +419,21 @@
         endMatchBtn: 'End Match',
         nextRoundMsg: (r) => `Round ${r} started! HP reset`,
         needArFirst: 'Start AR camera before enabling detection',
+        needDetectForDrone: 'AI Quad FPV Bomb requires AR + AI Detect ON',
         loadingModel: 'Loading lite detection model...',
         modelFail: 'Failed to load model',
-        detectOn: 'Lite single-pass AI active (adaptive throttle)',
+        detectOn: 'Lite single-pass AI active (box-select for FPV)',
         ejectMag: 'Ejecting mag...',
         insertMag: 'Inserting mag...',
         racked: 'Slide racked',
-        restockedMsg: 'Grenades restocked',
+        restockedMsg: 'Grenades & FPV drones restocked',
         emptyMag: 'Empty! Press Reload',
         noGrenade: 'Out of grenades! Press Restock',
+        noDrone: 'Out of FPV drones! Press Restock',
+        droneDragHint: 'Drag a box on screen to launch FPV slash-trail strike',
+        droneLocked: (cls) => `AI locked ${cls}! FPV slash strike`,
+        droneLockedCoord: 'AI locked point! FPV slash strike',
+        droneBoom: 'BOOM! AI Quad FPV Bomb detonated',
         threwFrag: 'Frag out! Detonating in 3s',
         threwFlash: 'Flashbang out! Detonating in 3s',
         fragBoom: 'BOOM! Frag detonated',
@@ -441,7 +456,8 @@
         ar15IronName: 'AR-15',
         m14Name: 'M14 DMR (3X)',
         fragName: 'M67 Frag Grenade',
-        flashName: 'M84 Flashbang'
+        flashName: 'M84 Flashbang',
+        droneName: 'AI Quad FPV Bomb'
       }
     };
     function t() { return I18N[lang]; }
@@ -523,8 +539,9 @@
       if (navigator.vibrate) navigator.vibrate([120, 50, 200]);
     }
 
-    const WEAPON = { GLOCK: 'glock', AR15: 'ar15', M14: 'm14', FRAG: 'frag', FLASH: 'flash' };
+    const WEAPON = { GLOCK: 'glock', AR15: 'ar15', M14: 'm14', FRAG: 'frag', FLASH: 'flash', DRONE: 'drone' };
     const GUN_DMG = { glock: 16, ar15: 26, m14: 48 };
+    const GRENADE_DMG = GUN_DMG.m14 * 2;
     let currentWeapon = WEAPON.GLOCK;
 
     let playerHp = 100;
@@ -587,12 +604,13 @@
       roundLocked = false;
       myRematchChoice = null;
       oppRematchChoice = null;
-      ammoMap = { glock: 15, ar15: 30, m14: 20, frag: 3, flash: 3 };
+      ammoMap = { glock: 15, ar15: 30, m14: 20, frag: 3, flash: 3, drone: 3 };
       trackedWounds.length = 0;
       bloodParticles.length = 0;
       arVehicleFires.length = 0;
       firePlumes.length = 0;
       smokeClouds.length = 0;
+      activeDrones.length = 0;
       updateHpUI();
       updateWeaponUI();
       roundModal.classList.remove('show');
@@ -726,11 +744,16 @@
       peer.on('error', (err) => showStatus(t().joinFail(err.type), 2500));
     });
 
-    const WEAPON_ORDER = [WEAPON.GLOCK, WEAPON.AR15, WEAPON.M14, WEAPON.FRAG, WEAPON.FLASH];
+    const BASE_WEAPON_ORDER = [WEAPON.GLOCK, WEAPON.AR15, WEAPON.M14, WEAPON.FRAG, WEAPON.FLASH];
+    function getAvailableWeapons() {
+      if (arActive && detectActive) return [...BASE_WEAPON_ORDER, WEAPON.DRONE];
+      return BASE_WEAPON_ORDER;
+    }
+
     let arAutoMode = false;
     let eotechEnabled = true;
-    let ammoMap = { glock: 15, ar15: 30, m14: 20, frag: 3, flash: 3 };
-    const maxAmmoMap = { glock: 15, ar15: 30, m14: 20, frag: 3, flash: 3 };
+    let ammoMap = { glock: 15, ar15: 30, m14: 20, frag: 3, flash: 3, drone: 3 };
+    const maxAmmoMap = { glock: 15, ar15: 30, m14: 20, frag: 3, flash: 3, drone: 3 };
     let score = 0;
 
     let isADS = false, arActive = false, gyroActive = false, detectActive = false;
@@ -789,6 +812,20 @@
       bp.frequency.setValueAtTime(420, now + 0.04); bp.frequency.exponentialRampToValueAtTime(1100, now + 0.04 + dur);
       const g = audioCtx.createGain(); g.gain.setValueAtTime(0.35, now + 0.04); g.gain.exponentialRampToValueAtTime(0.001, now + 0.04 + dur);
       src.connect(bp); bp.connect(g); g.connect(audioCtx.destination); src.start(now + 0.04);
+    }
+
+    function playFpvLaunchSound() {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(1480, now + 0.35);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.44);
     }
 
     function playFlashbangSound(intensity = 1.0) {
@@ -967,6 +1004,8 @@
     const matWalnut = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.62, metalness: 0.12 });
     const matFragGreen = new THREE.MeshStandardMaterial({ color: 0x3f5438, roughness: 0.55, metalness: 0.35 });
     const matFlashBody = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.35, metalness: 0.75 });
+    const matDroneCarbon = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.7 });
+    const matDroneAccent = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
     function makeDotTexture(isHolo) {
       const c = document.createElement('canvas'); c.width = 128; c.height = 128;
@@ -1089,12 +1128,42 @@
     }
     const flashHoldGroup = buildFlashMesh(); flashHoldGroup.visible = false; gunPivot.add(flashHoldGroup);
 
+    function buildQuadFpvMesh() {
+      const g = new THREE.Group();
+      const frameX = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.024), matDroneCarbon);
+      frameX.rotation.y = Math.PI / 4;
+      const frameZ = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.024), matDroneCarbon);
+      frameZ.rotation.y = -Math.PI / 4;
+      const warhead = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.085, 14), matFragGreen);
+      warhead.rotation.x = Math.PI / 2; warhead.position.z = -0.045;
+      const camLens = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 10), matDroneAccent);
+      camLens.position.set(0, 0.012, -0.088);
+      const props = [];
+      const offsets = [[-0.082, 0.018, -0.082], [0.082, 0.018, -0.082], [-0.082, 0.018, 0.082], [0.082, 0.018, 0.082]];
+      for (const [ox, oy, oz] of offsets) {
+        const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 10), matSlide);
+        motor.position.set(ox, oy - 0.005, oz);
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.004, 0.012), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        blade.position.set(ox, oy + 0.008, oz);
+        g.add(motor, blade);
+        props.push(blade);
+      }
+      g.add(frameX, frameZ, warhead, camLens);
+      g.userData.props = props;
+      return g;
+    }
+    const droneHoldGroup = buildQuadFpvMesh();
+    droneHoldGroup.scale.setScalar(0.55);
+    droneHoldGroup.visible = false;
+    gunPivot.add(droneHoldGroup);
+
     const poses = {
       glock: { hip: new THREE.Vector3(0.16, -0.22, -0.44), ads: new THREE.Vector3(0.0, -rWinY, -0.28) },
       ar15:  { hip: new THREE.Vector3(0.16, -0.20, -0.46), ads: new THREE.Vector3(0.0, -eoY, -0.24) },
       m14:   { hip: new THREE.Vector3(0.17, -0.21, -0.48), ads: new THREE.Vector3(0.0, -0.084, -0.18) },
       frag:  { hip: new THREE.Vector3(0.17, -0.17, -0.36), ads: new THREE.Vector3(0.10, -0.12, -0.32) },
-      flash: { hip: new THREE.Vector3(0.17, -0.17, -0.36), ads: new THREE.Vector3(0.10, -0.12, -0.32) }
+      flash: { hip: new THREE.Vector3(0.17, -0.17, -0.36), ads: new THREE.Vector3(0.10, -0.12, -0.32) },
+      drone: { hip: new THREE.Vector3(0.14, -0.19, -0.42), ads: new THREE.Vector3(0.0, -0.14, -0.38) }
     };
     gunPivot.position.copy(poses.glock.hip);
 
@@ -1205,6 +1274,54 @@
       }
     }
 
+    function applyGrenadeSplashDamage(worldPos, sx, sy, inFront, weaponLabel) {
+      triggerRealisticExplosion(sx, sy, { w: 160, h: 160 }, false);
+      spawnImpactEffect(worldPos, new THREE.Vector3(0, 1, 0), true);
+      if (navigator.vibrate) navigator.vibrate([120, 40, 140]);
+
+      let hitAny = false;
+      for (const pop of poppers) {
+        if (pop.visible && !pop.userData.isDown && pop.position.distanceTo(worldPos) < 4.5) {
+          pop.userData.isDown = true; pop.userData.targetAngle = -Math.PI / 2; pop.userData.wasOutOfView = false;
+          score++; hitAny = true;
+        }
+      }
+      const visiblePoppers = poppers.filter(p => p.visible);
+      if (visiblePoppers.length > 0 && visiblePoppers.every(p => p.userData.isDown)) allPoppersDownTimer = 0.9;
+      for (const tg of targets) {
+        if (tg.visible && tg.position.distanceTo(worldPos) < 4.5) {
+          tg.userData.hitCooldown = 0.35; score++; hitAny = true;
+        }
+      }
+
+      if (arActive && detectActive && lastDetections.length > 0 && inFront) {
+        const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
+        const sw = fxCanvas.width, sh = fxCanvas.height;
+        const scale = Math.max(sw / vw, sh / vh);
+        const offsetX = (sw - vw * scale) / 2, offsetY = (sh - vh * scale) / 2;
+        for (const d of lastDetections) {
+          const [bx, by, bw, bh] = d.bbox;
+          const rx = bx * scale + offsetX, ry = by * scale + offsetY, rw = bw * scale, rh = bh * scale;
+          const dcx = rx + rw * 0.5, dcy = ry + rh * 0.5;
+          if (Math.hypot(dcx - sx, dcy - sy) < 300) {
+            score++; hitAny = true;
+            if (livingClasses.has(d.class)) {
+              spawnBloodMist(dcx, dcy, 150);
+              addTrackedWound(d.class, dcx, dcy, rx, ry, rw, rh);
+              if (d.class === 'person' && conn && conn.open && !roundLocked) {
+                conn.send({ type: 'HIT', dmg: GRENADE_DMG, weapon: weaponLabel, isGrenade: false });
+              }
+            } else if (vehicleClasses.has(d.class)) {
+              const tv = matchOrCreateVehicleTrack(d.class, rx, ry, rw, rh);
+              tv.hp = 0; tv.exploded = true;
+              triggerRealisticExplosion(dcx, dcy, { trackId: tv.id, cls: tv.cls, x: tv.x, y: tv.y, w: tv.w, h: tv.h }, true);
+            }
+          }
+        }
+      }
+      if (hitAny) { scoreEl.textContent = score; triggerHitMarker(); }
+    }
+
     const activeGrenades = [];
     function throwGrenade(type) {
       playThrowWhoosh();
@@ -1236,59 +1353,100 @@
       const sy = inFront ? (-proj.y * 0.5 + 0.5) * fxCanvas.height : fxCanvas.height * 0.55;
 
       if (g.type === WEAPON.FRAG) {
-        triggerRealisticExplosion(sx, sy, { w: 160, h: 160 }, false);
-        spawnImpactEffect(worldPos, new THREE.Vector3(0, 1, 0), true);
-        if (navigator.vibrate) navigator.vibrate([120, 40, 140]);
         showStatus(t().fragBoom, 1500);
-
-        let hitAny = false;
-        for (const pop of poppers) {
-          if (pop.visible && !pop.userData.isDown && pop.position.distanceTo(worldPos) < 4.5) {
-            pop.userData.isDown = true; pop.userData.targetAngle = -Math.PI / 2; pop.userData.wasOutOfView = false;
-            score++; hitAny = true;
-          }
-        }
-        const visiblePoppers = poppers.filter(p => p.visible);
-        if (visiblePoppers.length > 0 && visiblePoppers.every(p => p.userData.isDown)) allPoppersDownTimer = 0.9;
-        for (const tg of targets) {
-          if (tg.visible && tg.position.distanceTo(worldPos) < 4.5) {
-            tg.userData.hitCooldown = 0.35; score++; hitAny = true;
-          }
-        }
-
-        const fragDmg = GUN_DMG.m14 * 2;
-        if (arActive && detectActive && lastDetections.length > 0 && inFront) {
-          const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
-          const sw = fxCanvas.width, sh = fxCanvas.height;
-          const scale = Math.max(sw / vw, sh / vh);
-          const offsetX = (sw - vw * scale) / 2, offsetY = (sh - vh * scale) / 2;
-          for (const d of lastDetections) {
-            const [bx, by, bw, bh] = d.bbox;
-            const rx = bx * scale + offsetX, ry = by * scale + offsetY, rw = bw * scale, rh = bh * scale;
-            const dcx = rx + rw * 0.5, dcy = ry + rh * 0.5;
-            if (Math.hypot(dcx - sx, dcy - sy) < 300) {
-              score++; hitAny = true;
-              if (livingClasses.has(d.class)) {
-                spawnBloodMist(dcx, dcy, 150);
-                addTrackedWound(d.class, dcx, dcy, rx, ry, rw, rh);
-                if (d.class === 'person' && conn && conn.open && !roundLocked) {
-                  conn.send({ type: 'HIT', dmg: fragDmg, weapon: 'M67 Frag', isGrenade: false });
-                }
-              } else if (vehicleClasses.has(d.class)) {
-                const tv = matchOrCreateVehicleTrack(d.class, rx, ry, rw, rh);
-                tv.hp = 0; tv.exploded = true;
-                triggerRealisticExplosion(dcx, dcy, { trackId: tv.id, cls: tv.cls, x: tv.x, y: tv.y, w: tv.w, h: tv.h }, true);
-              }
-            }
-          }
-        }
-        if (hitAny) { scoreEl.textContent = score; triggerHitMarker(); }
+        applyGrenadeSplashDamage(worldPos, sx, sy, inFront, 'M67 Frag');
       } else {
         const onScreen = inFront && sx >= -120 && sx <= fxCanvas.width + 120 && sy >= -120 && sy <= fxCanvas.height + 120;
         triggerFlashbangStun(onScreen ? 0.95 : 0.35);
         showStatus(t().flashBoom, 1400);
         if (conn && conn.open && !roundLocked) conn.send({ type: 'FLASH' });
       }
+    }
+
+    // --- AI 導引四軸 FPV 無人機炸彈 + 刀影殘像 ---
+    const activeDrones = [];
+    const bladeTrails = [];
+    let droneSelectionBox = null;
+    let isDrawingDroneBox = false;
+
+    function screenToWorldTarget(sx, sy, dist = 6.2) {
+      const ndcX = (sx / window.innerWidth) * 2 - 1;
+      const ndcY = -(sy / window.innerHeight) * 2 + 1;
+      const v = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(camera);
+      const dir = v.sub(camera.position).normalize();
+      return camera.position.clone().addScaledVector(dir, dist);
+    }
+
+    function findBestDetectionInBox(x1, y1, x2, y2) {
+      if (!arActive || !detectActive || lastDetections.length === 0 || !video.videoWidth) return null;
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const sw = fxCanvas.width, sh = fxCanvas.height;
+      const scale = Math.max(sw / vw, sh / vh);
+      const offsetX = (sw - vw * scale) / 2, offsetY = (sh - vh * scale) / 2;
+
+      let best = null, bestScore = 0;
+      for (const d of lastDetections) {
+        const [bx, by, bw, bh] = d.bbox;
+        const rx = bx * scale + offsetX, ry = by * scale + offsetY, rw = bw * scale, rh = bh * scale;
+        const ix1 = Math.max(x1, rx), iy1 = Math.max(y1, ry);
+        const ix2 = Math.min(x2, rx + rw), iy2 = Math.min(y2, ry + rh);
+        const inter = Math.max(0, ix2 - ix1) * Math.max(0, iy2 - iy1);
+        const boxArea = Math.max(1, rw * rh);
+        const overlap = inter / boxArea;
+        const cx = rx + rw * 0.5, cy = ry + rh * 0.5;
+        const centerInside = cx >= x1 && cx <= x2 && cy >= y1 && cy <= y2;
+        const scoreVal = overlap + (centerInside ? 0.6 : 0);
+        if (scoreVal > bestScore && (overlap > 0.05 || centerInside)) {
+          bestScore = scoreVal;
+          best = { cls: d.class, cx, cy, x: rx, y: ry, w: rw, h: rh };
+        }
+      }
+      return best;
+    }
+
+    function launchGuidedFpvDrone(box) {
+      if (roundLocked) return;
+      if (!arActive || !detectActive) {
+        showStatus(t().needDetectForDrone, 2200);
+        return;
+      }
+      if (ammoMap.drone <= 0) {
+        playMagLatchSound('dry');
+        showStatus(t().noDrone, 1500);
+        return;
+      }
+      ammoMap.drone--;
+      updateWeaponUI();
+      playFpvLaunchSound();
+      throwAnimTimer = 0.28;
+
+      const x1 = Math.min(box.x1, box.x2), y1 = Math.min(box.y1, box.y2);
+      const x2 = Math.max(box.x1, box.x2), y2 = Math.max(box.y1, box.y2);
+      const cx = (x1 + x2) * 0.5, cy = (y1 + y2) * 0.5;
+      const matched = findBestDetectionInBox(x1, y1, x2, y2);
+      const targetSx = matched ? matched.cx : cx;
+      const targetSy = matched ? matched.cy : cy;
+      const targetCls = matched ? matched.cls : null;
+
+      const mesh = buildQuadFpvMesh();
+      mesh.scale.setScalar(1.25);
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      mesh.position.copy(camera.position).addScaledVector(forward, 0.55).add(new THREE.Vector3(0, -0.05, 0));
+      scene.add(mesh);
+
+      const targetWorld = screenToWorldTarget(targetSx, targetSy, 6.0);
+      activeDrones.push({
+        mesh,
+        targetCls,
+        targetSx,
+        targetSy,
+        targetWorld,
+        trailTimer: 0,
+        life: 3.2,
+        speed: 13.5
+      });
+
+      showStatus(targetCls ? t().droneLocked(targetCls) : t().droneLockedCoord, 1600);
     }
 
     function scheduleNextDetection(delayMs = 300) {
@@ -1353,17 +1511,34 @@
         }
         detectActive = true; btnDetect.classList.add('active');
         showStatus(t().detectOn, 2000);
+        updateWeaponUI();
         scheduleNextDetection(80);
       } else {
         detectActive = false; clearTimeout(detectTimer);
         lastDetections = []; trackedWounds.length = 0; trackedVehicles.length = 0; arVehicleFires.length = 0;
+        droneSelectionBox = null; isDrawingDroneBox = false;
         btnDetect.classList.remove('active');
+        if (currentWeapon === WEAPON.DRONE) selectWeapon(WEAPON.GLOCK);
+        else updateWeaponUI();
       }
     });
 
     let dragging = false, lastX = 0, lastY = 0;
-    canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointerdown', (e) => {
+      if (currentWeapon === WEAPON.DRONE && arActive && detectActive) {
+        isDrawingDroneBox = true;
+        droneSelectionBox = { x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+      dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId);
+    });
     canvas.addEventListener('pointermove', (e) => {
+      if (isDrawingDroneBox && droneSelectionBox) {
+        droneSelectionBox.x2 = e.clientX;
+        droneSelectionBox.y2 = e.clientY;
+        return;
+      }
       if (!dragging) return;
       const dx = e.clientX - lastX; const dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
       const zoomScale = (currentWeapon === WEAPON.M14 && isADS) ? 0.34 : 1.0;
@@ -1371,8 +1546,20 @@
       yaw = THREE.MathUtils.clamp(yaw - dx * sens, -1.1, 1.1);
       pitch = THREE.MathUtils.clamp(pitch - dy * sens, -0.6, 0.6);
     });
-    canvas.addEventListener('pointerup', () => { dragging = false; });
-    canvas.addEventListener('pointercancel', () => { dragging = false; });
+    function finishDroneBox() {
+      if (!isDrawingDroneBox) return;
+      isDrawingDroneBox = false;
+      if (droneSelectionBox) {
+        const w = Math.abs(droneSelectionBox.x2 - droneSelectionBox.x1);
+        const h = Math.abs(droneSelectionBox.y2 - droneSelectionBox.y1);
+        if (w > 16 || h > 16) {
+          launchGuidedFpvDrone(droneSelectionBox);
+        }
+      }
+      droneSelectionBox = null;
+    }
+    canvas.addEventListener('pointerup', () => { dragging = false; finishDroneBox(); });
+    canvas.addEventListener('pointercancel', () => { dragging = false; isDrawingDroneBox = false; droneSelectionBox = null; });
 
     function populateWeaponSelect() {
       const tr = t();
@@ -1381,10 +1568,12 @@
         [WEAPON.AR15]: eotechEnabled ? tr.ar15OpticName : tr.ar15IronName,
         [WEAPON.M14]: tr.m14Name,
         [WEAPON.FRAG]: tr.fragName,
-        [WEAPON.FLASH]: tr.flashName
+        [WEAPON.FLASH]: tr.flashName,
+        [WEAPON.DRONE]: tr.droneName
       };
+      const avail = getAvailableWeapons();
       weaponSelect.innerHTML = '';
-      for (const w of WEAPON_ORDER) {
+      for (const w of avail) {
         const opt = document.createElement('option');
         opt.value = w;
         opt.textContent = labels[w];
@@ -1394,22 +1583,31 @@
     }
 
     function selectWeapon(nextWeapon) {
-      if (!WEAPON_ORDER.includes(nextWeapon)) return;
+      const avail = getAvailableWeapons();
+      if (!avail.includes(nextWeapon)) return;
       stopAutoFire();
       currentWeapon = nextWeapon;
       reloadState = 'idle';
+      droneSelectionBox = null;
+      isDrawingDroneBox = false;
       updateWeaponUI();
       playMagLatchSound('in');
     }
 
     function updateWeaponUI() {
+      const avail = getAvailableWeapons();
+      if (!avail.includes(currentWeapon)) {
+        currentWeapon = WEAPON.GLOCK;
+      }
+
       const tr = t();
       const isGlock = currentWeapon === WEAPON.GLOCK;
       const isAR = currentWeapon === WEAPON.AR15;
       const isM14 = currentWeapon === WEAPON.M14;
       const isFrag = currentWeapon === WEAPON.FRAG;
       const isFlash = currentWeapon === WEAPON.FLASH;
-      const isGrenade = isFrag || isFlash;
+      const isDrone = currentWeapon === WEAPON.DRONE;
+      const isThrowableOrDrone = isFrag || isFlash || isDrone;
 
       glockGroup.visible = isGlock;
       ar15Group.visible = isAR;
@@ -1417,12 +1615,14 @@
       eotechGroup.visible = isAR && eotechEnabled;
       fragHoldGroup.visible = isFrag && ammoMap.frag > 0;
       flashHoldGroup.visible = isFlash && ammoMap.flash > 0;
+      droneHoldGroup.visible = isDrone && ammoMap.drone > 0;
 
       if (isGlock) weaponNameEl.textContent = tr.glockName;
       else if (isAR) weaponNameEl.textContent = eotechEnabled ? tr.ar15OpticName : tr.ar15IronName;
       else if (isM14) weaponNameEl.textContent = tr.m14Name;
       else if (isFrag) weaponNameEl.textContent = tr.fragName;
-      else weaponNameEl.textContent = tr.flashName;
+      else if (isFlash) weaponNameEl.textContent = tr.flashName;
+      else weaponNameEl.textContent = tr.droneName;
 
       populateWeaponSelect();
 
@@ -1433,8 +1633,8 @@
       btnOptic.style.display = isAR ? 'inline-block' : 'none';
       btnOptic.textContent = eotechEnabled ? tr.eotechOn : tr.eotechOff;
 
-      btnReload.textContent = isGrenade ? tr.restock : tr.reload;
-      btnFire.textContent = isGrenade ? tr.throwBtn : tr.fire;
+      btnReload.textContent = isThrowableOrDrone ? tr.restock : tr.reload;
+      btnFire.textContent = isDrone ? tr.droneBtn : (isThrowableOrDrone ? tr.throwBtn : tr.fire);
 
       ammoEl.textContent = ammoMap[currentWeapon];
       maxAmmoEl.textContent = maxAmmoMap[currentWeapon];
@@ -1492,8 +1692,8 @@
     btnADS.addEventListener('click', () => { isADS = !isADS; btnADS.classList.toggle('active', isADS); });
 
     btnReload.addEventListener('click', () => {
-      if (currentWeapon === WEAPON.FRAG || currentWeapon === WEAPON.FLASH) {
-        ammoMap.frag = maxAmmoMap.frag; ammoMap.flash = maxAmmoMap.flash;
+      if (currentWeapon === WEAPON.FRAG || currentWeapon === WEAPON.FLASH || currentWeapon === WEAPON.DRONE) {
+        ammoMap.frag = maxAmmoMap.frag; ammoMap.flash = maxAmmoMap.flash; ammoMap.drone = maxAmmoMap.drone;
         updateWeaponUI(); playMagLatchSound('in'); showStatus(t().restockedMsg, 1200);
         return;
       }
@@ -1506,6 +1706,15 @@
 
     function performShotOrThrow() {
       if (roundLocked) return;
+
+      if (currentWeapon === WEAPON.DRONE) {
+        if (!arActive || !detectActive) {
+          showStatus(t().needDetectForDrone, 2200);
+          return;
+        }
+        showStatus(t().droneDragHint, 1800);
+        return;
+      }
 
       if (currentWeapon === WEAPON.FRAG || currentWeapon === WEAPON.FLASH) {
         if (ammoMap[currentWeapon] <= 0) { playMagLatchSound('dry'); showStatus(t().noGrenade, 1400); return; }
@@ -1627,6 +1836,7 @@
         video.style.display = 'block'; rangeGroup.visible = false;
         arActive = true; btnAR.classList.add('active'); btnAR.textContent = t().arOn;
         showStatus(t().arStarted, 2000);
+        updateWeaponUI();
         if (detectActive) scheduleNextDetection(100);
       } catch (err) { showStatus(t().camErr(err.name || 'Denied'), 4000); }
     }
@@ -1636,7 +1846,10 @@
         video.srcObject = null; video.style.display = 'none';
         rangeGroup.visible = true; arActive = false; detectActive = false; clearTimeout(detectTimer);
         trackedWounds.length = 0; trackedVehicles.length = 0; arVehicleFires.length = 0;
+        droneSelectionBox = null; isDrawingDroneBox = false;
         btnDetect.classList.remove('active'); btnAR.classList.remove('active'); btnAR.textContent = t().arOff;
+        if (currentWeapon === WEAPON.DRONE) selectWeapon(WEAPON.GLOCK);
+        else updateWeaponUI();
       } else { startAR(); }
     });
 
@@ -1679,6 +1892,10 @@
       if (stunAlpha > 0) {
         stunAlpha = Math.max(0, stunAlpha - dt * 0.42);
         stunFlashEl.style.opacity = stunAlpha.toFixed(3);
+      }
+
+      if (droneHoldGroup.visible && droneHoldGroup.userData.props) {
+        for (const p of droneHoldGroup.userData.props) p.rotation.y += 45 * dt;
       }
 
       const isM14Scoped = currentWeapon === WEAPON.M14 && isADS;
@@ -1734,6 +1951,66 @@
           g.mesh.position.y = -1.55; g.vel.y = Math.abs(g.vel.y) * 0.42; g.vel.x *= 0.65; g.vel.z *= 0.65; g.rotVel.multiplyScalar(0.6);
         }
         if (g.fuse <= 0) { detonateGrenade(g); scene.remove(g.mesh); activeGrenades.splice(i, 1); }
+      }
+
+      // 更新 AI 導引四軸 FPV 無人機與刀影殘像
+      const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
+      const scaleDet = Math.max(fxCanvas.width / vw, fxCanvas.height / vh);
+      const offXDet = (fxCanvas.width - vw * scaleDet) / 2, offYDet = (fxCanvas.height - vh * scaleDet) / 2;
+
+      for (let i = activeDrones.length - 1; i >= 0; i--) {
+        const dr = activeDrones[i];
+        dr.life -= dt;
+        if (dr.mesh.userData.props) {
+          for (const p of dr.mesh.userData.props) p.rotation.y += 65 * dt;
+        }
+
+        if (dr.targetCls && arActive && detectActive && lastDetections.length > 0) {
+          const found = lastDetections.find(d => d.class === dr.targetCls);
+          if (found) {
+            const [bx, by, bw, bh] = found.bbox;
+            dr.targetSx = (bx + bw * 0.5) * scaleDet + offXDet;
+            dr.targetSy = (by + bh * 0.5) * scaleDet + offYDet;
+            dr.targetWorld.copy(screenToWorldTarget(dr.targetSx, dr.targetSy, 5.2));
+          }
+        }
+
+        const toTarget = dr.targetWorld.clone().sub(dr.mesh.position);
+        const dist = toTarget.length();
+        const dir = toTarget.clone().normalize();
+        dr.mesh.lookAt(dr.targetWorld);
+
+        const prevPos = dr.mesh.position.clone();
+        const step = Math.min(dist, dr.speed * dt);
+        dr.mesh.position.addScaledVector(dir, step);
+
+        dr.trailTimer -= dt;
+        if (dr.trailTimer <= 0) {
+          dr.trailTimer = 0.024;
+          const p0 = prevPos.clone().project(camera);
+          const p1 = dr.mesh.position.clone().project(camera);
+          if (p0.z < 1.0 && p1.z < 1.0) {
+            bladeTrails.push({
+              x1: (p0.x * 0.5 + 0.5) * fxCanvas.width,
+              y1: (-p0.y * 0.5 + 0.5) * fxCanvas.height,
+              x2: (p1.x * 0.5 + 0.5) * fxCanvas.width,
+              y2: (-p1.y * 0.5 + 0.5) * fxCanvas.height,
+              life: 0.34,
+              maxLife: 0.34
+            });
+          }
+        }
+
+        if (dist < 0.55 || dr.life <= 0) {
+          const proj = dr.mesh.position.clone().project(camera);
+          const inFront = proj.z < 1.0;
+          const sx = inFront ? (proj.x * 0.5 + 0.5) * fxCanvas.width : dr.targetSx;
+          const sy = inFront ? (-proj.y * 0.5 + 0.5) * fxCanvas.height : dr.targetSy;
+          showStatus(t().droneBoom, 1500);
+          applyGrenadeSplashDamage(dr.mesh.position.clone(), sx, sy, true, 'AI FPV Bomb');
+          scene.remove(dr.mesh);
+          activeDrones.splice(i, 1);
+        }
       }
 
       if (muzzleFlashTimer > 0) {
@@ -1802,6 +2079,47 @@
 
       fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
 
+      // 繪製 FPV 刀影殘像
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      for (let i = bladeTrails.length - 1; i >= 0; i--) {
+        const tr = bladeTrails[i];
+        tr.life -= dt;
+        const alpha = Math.max(0, tr.life / tr.maxLife);
+        fxCtx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.92})`;
+        fxCtx.lineWidth = 10 * alpha + 2;
+        fxCtx.lineCap = 'round';
+        fxCtx.beginPath();
+        fxCtx.moveTo(tr.x1, tr.y1);
+        fxCtx.lineTo(tr.x2, tr.y2);
+        fxCtx.stroke();
+
+        fxCtx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+        fxCtx.lineWidth = 3 * alpha + 1;
+        fxCtx.beginPath();
+        fxCtx.moveTo(tr.x1, tr.y1);
+        fxCtx.lineTo(tr.x2, tr.y2);
+        fxCtx.stroke();
+        if (tr.life <= 0) bladeTrails.splice(i, 1);
+      }
+      fxCtx.restore();
+
+      // 繪製圈選框
+      if (droneSelectionBox) {
+        const bx = Math.min(droneSelectionBox.x1, droneSelectionBox.x2);
+        const by = Math.min(droneSelectionBox.y1, droneSelectionBox.y2);
+        const bw = Math.abs(droneSelectionBox.x2 - droneSelectionBox.x1);
+        const bh = Math.abs(droneSelectionBox.y2 - droneSelectionBox.y1);
+        fxCtx.save();
+        fxCtx.strokeStyle = '#38bdf8';
+        fxCtx.lineWidth = 2.5;
+        fxCtx.setLineDash([8, 5]);
+        fxCtx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        fxCtx.fillRect(bx, by, bw, bh);
+        fxCtx.strokeRect(bx, by, bw, bh);
+        fxCtx.restore();
+      }
+
       for (const g of activeGrenades) {
         const p = g.mesh.position.clone().project(camera);
         if (p.z < 1.0) {
@@ -1825,12 +2143,11 @@
 
       let detMap = [];
       if (arActive && detectActive && lastDetections.length > 0 && video.videoWidth) {
-        const vw = video.videoWidth, vh = video.videoHeight, sw = fxCanvas.width, sh = fxCanvas.height;
-        const scale = Math.max(sw / vw, sh / vh), offsetX = (sw - vw * scale) / 2, offsetY = (sh - vh * scale) / 2;
+        const sw = fxCanvas.width, sh = fxCanvas.height;
         fxCtx.strokeStyle = 'rgba(239, 68, 68, 0.8)'; fxCtx.lineWidth = 2; fxCtx.font = 'bold 12px system-ui';
         for (const d of lastDetections) {
           const [bx, by, bw, bh] = d.bbox;
-          const x = bx * scale + offsetX, y = by * scale + offsetY, w = bw * scale, h = bh * scale;
+          const x = bx * scaleDet + offXDet, y = by * scaleDet + offYDet, w = bw * scaleDet, h = bh * scaleDet;
           const trackId = vehicleClasses.has(d.class) ? matchOrCreateVehicleTrack(d.class, x, y, w, h).id : null;
           detMap.push({ cls: d.class, trackId, x, y, w, h });
           fxCtx.strokeRect(x, y, w, h);
