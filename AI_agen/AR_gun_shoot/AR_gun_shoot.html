@@ -205,7 +205,7 @@
   <div class="hud-top">
     <div class="panel stats">
       <span id="lbl-weapon" style="color:#e2e8f0;">武器：</span><span id="weapon-name">Glock 19 + RMR</span><br/>
-      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span>　<span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
+      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span> <span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
       HP：<span id="hp-val">100</span> <span id="round-info" style="color:#fbbf24;font-size:11px;">R1</span> <span id="pvp-state" style="color:#94a3b8;font-size:10px;">(未連線)</span>
       <div class="hp-bar-wrap"><div id="hp-bar"></div></div>
     </div>
@@ -536,6 +536,34 @@
     let peer = null;
     let conn = null;
 
+    function isPvpConnected() {
+      return !!(conn && conn.open);
+    }
+
+    function setPvpTargetsVisible(visible) {
+      for (const tg of targets) {
+        tg.visible = visible;
+        tg.userData.hitCooldown = 0;
+      }
+      for (const pop of poppers) {
+        pop.visible = visible;
+        if (visible) {
+          pop.userData.isDown = false;
+          pop.userData.targetAngle = 0;
+          pop.userData.currentAngle = 0;
+          pop.userData.wasOutOfView = false;
+        }
+      }
+      if (!visible) {
+        allPoppersDownTimer = 0;
+        for (let i = bulletHoles.length - 1; i >= 0; i--) {
+          const bh = bulletHoles[i];
+          bh.parent.remove(bh.mesh);
+        }
+        bulletHoles.length = 0;
+      }
+    }
+
     function updateHpUI() {
       hpValEl.textContent = Math.max(0, playerHp);
       hpBarEl.style.width = `${Math.max(0, playerHp)}%`;
@@ -577,6 +605,7 @@
       roundLocked = false;
       myRematchChoice = null;
       oppRematchChoice = null;
+      setPvpTargetsVisible(true);
       pvpStateEl.textContent = t().pvpClosed;
       pvpStateEl.style.color = '#94a3b8';
       btnPvp.classList.remove('connected');
@@ -622,6 +651,7 @@
         roundLocked = false;
         myRematchChoice = null;
         oppRematchChoice = null;
+        setPvpTargetsVisible(false);
         updateHpUI();
         pvpStateEl.textContent = t().pvpConnected;
         pvpStateEl.style.color = '#4ade80';
@@ -1213,14 +1243,15 @@
 
         let hitAny = false;
         for (const pop of poppers) {
-          if (!pop.userData.isDown && pop.position.distanceTo(worldPos) < 4.5) {
+          if (pop.visible && !pop.userData.isDown && pop.position.distanceTo(worldPos) < 4.5) {
             pop.userData.isDown = true; pop.userData.targetAngle = -Math.PI / 2; pop.userData.wasOutOfView = false;
             score++; hitAny = true;
           }
         }
-        if (poppers.every(p => p.userData.isDown)) allPoppersDownTimer = 0.9;
+        const visiblePoppers = poppers.filter(p => p.visible);
+        if (visiblePoppers.length > 0 && visiblePoppers.every(p => p.userData.isDown)) allPoppersDownTimer = 0.9;
         for (const tg of targets) {
-          if (tg.position.distanceTo(worldPos) < 4.5) {
+          if (tg.visible && tg.position.distanceTo(worldPos) < 4.5) {
             tg.userData.hitCooldown = 0.35; score++; hitAny = true;
           }
         }
@@ -1534,27 +1565,29 @@
       }
 
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const activePopperRoots = poppers.filter(p => !p.userData.isDown);
+      const activePopperRoots = poppers.filter(p => p.visible && !p.userData.isDown);
       const popperHits = raycaster.intersectObjects(activePopperRoots, true);
       if (popperHits.length > 0) {
         const hit = popperHits[0];
         let obj = hit.object; while (obj.parent && !poppers.includes(obj)) obj = obj.parent;
-        if (poppers.includes(obj) && !obj.userData.isDown) {
+        if (poppers.includes(obj) && obj.visible && !obj.userData.isDown) {
           obj.userData.isDown = true; obj.userData.targetAngle = -Math.PI / 2; obj.userData.wasOutOfView = false;
           score++; scoreEl.textContent = score; triggerHitMarker(); playSteelPing(true);
           spawnImpactEffect(hit.point, hit.face ? hit.face.normal : null, true);
           leaveBulletHole(obj.userData.pivot, hit.point, hit.face ? hit.face.normal : null);
           showStatus(t().hitPopper, 900);
-          if (poppers.every(p => p.userData.isDown)) { allPoppersDownTimer = 0.9; showStatus(t().allPoppersDown, 1100); }
+          const visiblePoppers = poppers.filter(p => p.visible);
+          if (visiblePoppers.length > 0 && visiblePoppers.every(p => p.userData.isDown)) { allPoppersDownTimer = 0.9; showStatus(t().allPoppersDown, 1100); }
           return;
         }
       }
 
-      const hits = raycaster.intersectObjects(targets, true);
+      const visibleTargets = targets.filter(tg => tg.visible);
+      const hits = raycaster.intersectObjects(visibleTargets, true);
       if (hits.length > 0) {
         const hit = hits[0];
         let obj = hit.object; while (obj.parent && !targets.includes(obj)) obj = obj.parent;
-        if (targets.includes(obj)) {
+        if (targets.includes(obj) && obj.visible) {
           score++; scoreEl.textContent = score; obj.userData.hitCooldown = 0.25;
           triggerHitMarker(); playSteelPing(false);
           spawnImpactEffect(hit.point, hit.face ? hit.face.normal : null, true);
@@ -1739,11 +1772,17 @@
         if (bh.life <= 0 || !frustum.containsPoint(tmpWorldPos)) { bh.parent.remove(bh.mesh); bulletHoles.splice(i, 1); }
       }
 
-      if (allPoppersDownTimer > 0) {
+      const visiblePoppers = poppers.filter(p => p.visible);
+      if (!isPvpConnected() && allPoppersDownTimer > 0) {
         allPoppersDownTimer -= dt;
-        if (allPoppersDownTimer <= 0) for (const pop of poppers) { pop.userData.isDown = false; pop.userData.targetAngle = 0; pop.userData.wasOutOfView = false; }
+        if (allPoppersDownTimer <= 0) {
+          for (const pop of visiblePoppers) {
+            pop.userData.isDown = false; pop.userData.targetAngle = 0; pop.userData.wasOutOfView = false;
+          }
+        }
       }
       for (const pop of poppers) {
+        if (!pop.visible) continue;
         const inView = frustum.containsPoint(pop.position);
         if (pop.userData.isDown) {
           if (!inView) pop.userData.wasOutOfView = true;
@@ -1754,6 +1793,7 @@
       }
 
       for (const t of targets) {
+        if (!t.visible) continue;
         if (t.userData.hitCooldown > 0) { t.userData.hitCooldown = Math.max(0, t.userData.hitCooldown - dt); t.scale.setScalar(1 + t.userData.hitCooldown * 0.6); }
         else t.scale.setScalar(1);
       }
