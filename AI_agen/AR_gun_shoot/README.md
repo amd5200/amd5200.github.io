@@ -25,6 +25,7 @@
 - **P2P 對戰目標顯示控制**：建立 P2P 連線後，場景中的鐵靶與人形倒靶會暫時隱藏，專注於雙人對戰；連線斷開或比賽結束時，所有目標重新顯示並恢復狀態。在對戰連線中，擊倒的人形倒靶不會自動立起（僅在斷線後才會自動復位），射擊判定只會命中「可見」的目標。
 - **偵測效能優化（單次輕量推論 + 自適應節流）**：偵測系統從固定 `setInterval(200ms)` 改為事件驅動的 `setTimeout` 鏈。每次推論前將影像縮圖至最大邊 352 像素（`detectCanvas`）後再送入 COCO-SSD，大幅降低運算量；使用 `isDetecting` 鎖定防止重複推論，並根據單次推論耗時自適應調整下一次偵測間隔（280~1200ms）。模型載入優先嘗試 `lite_mobilenet_v2`（輕量模型），失敗再回退 `mobilenet_v2` 或預設模型，適合行動裝置與低階裝置。
 - **中英文介面切換**：點擊右上角「EN / 中文」按鈕即可切換介面語言（武器名稱、按鈕、狀態訊息、HUD 文字等皆隨即切換），`<html lang>` 也會同步變更，方便不同語系使用者操作。
+- **QR Code 分享**：點擊右上角「QR Code」按鈕，彈出模態視窗顯示預設 QR Code（`AR_gun_shoot_qr.png`），掃描即可在行動裝置上開啟遊戲頁面。模態視窗支援 Esc 鍵與點擊背景關閉。
 - **PWA（漸進式網頁應用）支援**：新增 `manifest.json` 與 `gun.jpg` 應用程式圖示，支援「新增到主畫面」安裝為獨立 APP（`display: standalone`），並設定 `theme-color` 與 `apple-mobile-web-app-capable`，行動裝置可如本地 App 一般啟用。
 - **UI 重構**：HUD 底部改為分層佈局（左側換彈匣 + 中間舉槍 ADS + 右側火力與射擊），新增火力選擇器 SVG 圖示與選擇器指針動畫（`#btn-firemode`、`selector-needle`），勝負結果視窗新增 `result-win` / `result-lose` 樣式。
 - **偵測模式細節效能調節**：開啟偵測時自動減少血霧粒子、彈著火花、爆炸火焰與煙霧數量，並拉長火場排放間隔與降低煙霧產生機率，進一步降低行動裝置運算負載。
@@ -71,6 +72,7 @@ AR_gun_shoot/
 ├── AR_gun_shoot_backup.html # 備份版本（較舊）
 ├── manifest.json            # PWA 資訊清單
 ├── gun.jpg                  # PWA 應用程式圖示（512x512）
+├── AR_gun_shoot_qr.png      # QR Code 分享圖片
 └── README.md                # 本說明文件
 ```
 
