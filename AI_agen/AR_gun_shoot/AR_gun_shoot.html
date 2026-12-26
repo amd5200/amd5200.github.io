@@ -131,6 +131,18 @@
       background: #1e293b; border: 1px solid rgba(255,255,255,0.2); border-radius: 14px;
       padding: 18px; width: 100%; max-width: 310px; text-align: center;
     }
+    .modal-card.qr-card {
+      max-width: 340px; background: #ffffff; color: #0f172a;
+      border: 1px solid rgba(15,23,42,0.14);
+    }
+    .modal-card.qr-card p { color: #475569; margin-bottom: 12px; }
+    .qr-img-wrap {
+      width: 100%; max-height: 62vh; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px; border-radius: 10px; overflow: hidden; background: #fff;
+    }
+    .qr-img-wrap img {
+      max-width: 100%; max-height: 60vh; object-fit: contain; display: block;
+    }
     .modal-card h3 { font-size: 16px; margin-bottom: 8px; }
     .modal-card p { font-size: 13px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.5; }
     .modal-card input {
@@ -205,11 +217,12 @@
   <div class="hud-top">
     <div class="panel stats">
       <span id="lbl-weapon" style="color:#e2e8f0;">武器：</span><span id="weapon-name">Glock 19 + RMR</span><br/>
-      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span> <span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
+      <span id="lbl-ammo" style="color:#e2e8f0;">彈藥：</span><span id="ammo">15</span>/<span id="max-ammo">15</span>　<span id="lbl-hits" style="color:#e2e8f0;">命中：</span><span id="score">0</span><br/>
       HP：<span id="hp-val">100</span> <span id="round-info" style="color:#fbbf24;font-size:11px;">R1</span> <span id="pvp-state" style="color:#94a3b8;font-size:10px;">(未連線)</span>
       <div class="hp-bar-wrap"><div id="hp-bar"></div></div>
     </div>
     <div class="btn-row">
+      <button id="btn-qr" class="btn">QR Code</button>
       <button id="btn-lang" class="btn">EN</button>
       <button id="btn-pvp" class="btn">連線對戰</button>
       <select id="weapon-select" class="select-weapon" aria-label="Weapon selector"></select>
@@ -217,6 +230,19 @@
       <button id="btn-ar" class="btn">開啟 AR</button>
       <button id="btn-detect" class="btn">生物/車輛</button>
       <button id="btn-gyro" class="btn">體感</button>
+    </div>
+  </div>
+
+  <div id="qr-modal" class="modal-backdrop">
+    <div class="modal-card qr-card">
+      <h3 id="qr-modal-title">分享 QR Code</h3>
+      <div class="qr-img-wrap">
+        <img src="./AR_gun_shoot_qr.png" alt="AR Gun Shoot QR Code" />
+      </div>
+      <p id="qr-modal-desc">掃描上方 QR Code 即可開啟遊戲頁面</p>
+      <div class="modal-actions">
+        <button id="btn-close-qr" class="btn active">關閉</button>
+      </div>
     </div>
   </div>
 
@@ -279,6 +305,10 @@
     const I18N = {
       zh: {
         title: 'Glock 19 / AR-15 / M14 / 投擲物 / AI FPV 無人機 AR 射擊',
+        qrBtn: 'QR Code',
+        qrTitle: '分享 QR Code',
+        qrDesc: '掃描上方 QR Code 即可開啟遊戲頁面',
+        closeBtn: '關閉',
         langBtn: 'EN',
         weaponLbl: '武器：',
         ammoLbl: '彈藥：',
@@ -370,6 +400,10 @@
       },
       en: {
         title: 'Glock 19 / AR-15 / M14 / Grenades / AI FPV Drone AR Shooter',
+        qrBtn: 'QR Code',
+        qrTitle: 'Share QR Code',
+        qrDesc: 'Scan the QR code above to open the game',
+        closeBtn: 'Close',
         langBtn: '中文',
         weaponLbl: 'Weapon: ',
         ammoLbl: 'Ammo: ',
@@ -472,6 +506,11 @@
     const lblHits = document.getElementById('lbl-hits');
     const modalTitle = document.getElementById('modal-title');
     const tipText = document.getElementById('tip-text');
+    const btnQr = document.getElementById('btn-qr');
+    const qrModal = document.getElementById('qr-modal');
+    const qrModalTitle = document.getElementById('qr-modal-title');
+    const qrModalDesc = document.getElementById('qr-modal-desc');
+    const btnCloseQr = document.getElementById('btn-close-qr');
     const btnLang = document.getElementById('btn-lang');
 
     const weaponNameEl = document.getElementById('weapon-name');
@@ -512,6 +551,21 @@
     const btnADS = document.getElementById('btn-ads');
     const btnReload = document.getElementById('btn-reload');
     const btnFire = document.getElementById('btn-fire');
+
+    function closeQrModal() {
+      qrModal.classList.remove('show');
+    }
+    btnQr.addEventListener('click', () => {
+      stopAutoFire();
+      qrModal.classList.add('show');
+    });
+    btnCloseQr.addEventListener('click', closeQrModal);
+    qrModal.addEventListener('click', (e) => {
+      if (e.target === qrModal) closeQrModal();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && qrModal.classList.contains('show')) closeQrModal();
+    });
 
     function resizeFx() {
       fxCanvas.width = window.innerWidth;
@@ -1644,6 +1698,10 @@
       const tr = t();
       document.title = tr.title;
       document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : 'en';
+      btnQr.textContent = tr.qrBtn;
+      qrModalTitle.textContent = tr.qrTitle;
+      qrModalDesc.textContent = tr.qrDesc;
+      btnCloseQr.textContent = tr.closeBtn;
       btnLang.textContent = tr.langBtn;
       lblWeapon.textContent = tr.weaponLbl;
       lblAmmo.textContent = tr.ammoLbl;
@@ -1953,7 +2011,6 @@
         if (g.fuse <= 0) { detonateGrenade(g); scene.remove(g.mesh); activeGrenades.splice(i, 1); }
       }
 
-      // 更新 AI 導引四軸 FPV 無人機與刀影殘像
       const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
       const scaleDet = Math.max(fxCanvas.width / vw, fxCanvas.height / vh);
       const offXDet = (fxCanvas.width - vw * scaleDet) / 2, offYDet = (fxCanvas.height - vh * scaleDet) / 2;
@@ -2079,7 +2136,6 @@
 
       fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
 
-      // 繪製 FPV 刀影殘像
       fxCtx.save();
       fxCtx.globalCompositeOperation = 'lighter';
       for (let i = bladeTrails.length - 1; i >= 0; i--) {
@@ -2104,7 +2160,6 @@
       }
       fxCtx.restore();
 
-      // 繪製圈選框
       if (droneSelectionBox) {
         const bx = Math.min(droneSelectionBox.x1, droneSelectionBox.x2);
         const by = Math.min(droneSelectionBox.y1, droneSelectionBox.y2);
