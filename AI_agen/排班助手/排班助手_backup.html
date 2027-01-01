@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>排班助手 — A/B/C/D 做2休2 PWA</title>
+
+  <!-- 圖標與 PWA 設定（同根目錄需有 Calendar.png、manifest.json、sw.js） -->
+  <link rel="icon" type="image/png" href="./Calendar.png" />
+  <link rel="apple-touch-icon" href="./Calendar.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="排班助手" />
+
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-text: #ffffff;
+      --danger: #dc2626;
+      --radius: 12px;
+    }
+    body.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-text: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    button, select, input {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+    input[type="date"], input[type="number"], input[type="text"], input[type="color"] {
+      cursor: text;
+    }
+    button.primary {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    button.danger {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+    }
+    button.active-tab {
+      background: var(--primary);
+      color: var(--primary-text);
+      border-color: var(--primary);
+    }
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .panel.active { display: block; }
+
+    .cal-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .dow {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 4px 0;
+    }
+    .day-cell {
+      min-height: 92px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px;
+      background: var(--surface);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+    .day-cell:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .day-cell.other-month { opacity: 0.45; }
+    .day-cell.today { outline: 2px solid var(--primary); }
+    .day-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #fff;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .compare-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      gap: 2px;
+    }
+    .compare-tag {
+      padding: 1px 4px;
+      border-radius: 4px;
+      color: #fff;
+      font-weight: 700;
+      flex: 1;
+      text-align: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--surface-2);
+    }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select { width: 100%; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--surface-2);
+    }
+    .stat-box .num { font-size: 1.4rem; font-weight: 800; color: var(--primary); }
+    .stat-box .lbl { font-size: 0.8rem; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
+
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--text);
+      padding: 16px;
+      max-width: 420px;
+      width: 92vw;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+    .shift-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    .shift-chip {
+      border: none;
+      color: #fff;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .note { font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="./Calendar.png" alt="排班助手圖標" />
+      <span>排班助手</span>
+    </div>
+    <div class="toolbar">
+      <label class="note" for="groupSelect">組別：</label>
+      <select id="groupSelect">
+        <option value="A">A 組</option>
+        <option value="B">B 組</option>
+        <option value="C">C 組</option>
+        <option value="D">D 組</option>
+      </select>
+      <button id="toggleCompareBtn" type="button">ABCD 對照：關</button>
+      <button id="installBtn" type="button" style="display:none;" class="primary">安裝 App</button>
+      <button id="themeBtn" type="button">深色模式</button>
+    </div>
+  </header>
+
+  <main>
+    <nav class="tabs">
+      <button class="active-tab" data-tab="calendar" type="button">月曆排班</button>
+      <button data-tab="cycle" type="button">做2休2週期設定</button>
+      <button data-tab="shifts" type="button">班次與假別管理</button>
+      <button data-tab="stats" type="button">工時與假別統計</button>
+      <button data-tab="io" type="button">匯出 / 備份</button>
+    </nav>
+
+    <!-- 1. 月曆排班 -->
+    <section id="tab-calendar" class="panel active">
+      <div class="cal-header">
+        <div class="toolbar">
+          <button id="prevMonthBtn" type="button">◀ 上月</button>
+          <strong id="monthLabel"></strong>
+          <button id="nextMonthBtn" type="button">下月 ▶</button>
+          <button id="todayBtn" type="button">今天</button>
+        </div>
+        <div class="toolbar">
+          <input id="jumpMonthInput" type="month" />
+        </div>
+      </div>
+      <div class="cal-grid" id="dowRow"></div>
+      <div class="cal-grid" id="calendarGrid"></div>
+      <p class="note" style="margin-top:10px;">點擊任一日期可新增/移除該日班次（支援單日多班次）。開啟「ABCD 對照」可同時檢視四組當日狀態。</p>
+    </section>
+
+    <!-- 2. 做2休2週期設定 -->
+    <section id="tab-cycle" class="panel">
+      <h3>做 2 休 2 輪班產生器（支援自訂休息日／例假日）</h3>
+      <div class="grid-2">
+        <div class="card">
+          <div class="field">
+            <label>套用目標組別</label>
+            <select id="cycleGroup">
+              <option value="ALL">全部四組（A / B / C / D 依各自偏移）</option>
+              <option value="A">僅 A 組</option>
+              <option value="B">僅 B 組</option>
+              <option value="C">僅 C 組</option>
+              <option value="D">僅 D 組</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>起始日期</label>
+            <input id="cycleStartDate" type="date" />
+          </div>
+          <div class="field">
+            <label>套用天數（預設 365 天）</label>
+            <input id="cycleDays" type="number" min="1" max="1095" value="365" />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="field">
+            <label>第 1 天班別</label>
+            <select id="day1Shift"></select>
+          </div>
+          <div class="field">
+            <label>第 2 天班別</label>
+            <select id="day2Shift"></select>
+          </div>
+          <div class="field">
+            <label>第 3 天放假日別（休息日 / 例假日）</label>
+            <select id="day3OffType"></select>
+          </div>
+          <div class="field">
+            <label>第 4 天放假日別（休息日 / 例假日）</label>
+            <select id="day4OffType"></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <strong>四組循環偏移（0～3 天，可依實際輪班錯開）</strong>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="field"><label>A 組偏移天數</label><input id="offsetA" type="number" min="0" max="3" value="0" /></div>
+          <div class="field"><label>B 組偏移天數</label><input id="offsetB" type="number" min="0" max="3" value="1" /></div>
+          <div class="field"><label>C 組偏移天數</label><input id="offsetC" type="number" min="0" max="3" value="2" /></div>
+          <div class="field"><label>D 組偏移天數</label><input id="offsetD" type="number" min="0" max="3" value="3" /></div>
+        </div>
+      </div>
+
+      <div class="toolbar" style="margin-top:12px;">
+        <button id="applyCycleBtn" class="primary" type="button">一鍵產生輪班表</button>
+        <span id="cycleStatus" class="note"></span>
+      </div>
+    </section>
+
+    <!-- 3. 班次與假別管理 -->
+    <section id="tab-shifts" class="panel">
+      <h3>班次與假別管理</h3>
+      <div class="grid-2">
+        <div class="card">
+          <h4>新增 / 更新班次或假別</h4>
+          <div class="field"><label>代碼（如 D、N、REST、HOL）</label><input id="shiftCode" type="text" placeholder="例如：D" /></div>
+          <div class="field"><label>名稱（如 早班、夜班、休息日、例假日）</label><input id="shiftName" type="text" placeholder="例如：早班" /></div>
+          <div class="field"><label>工時（小時，放假可填 0）</label><input id="shiftHours" type="number" min="0" max="24" step="0.5" value="8" /></div>
+          <div class="field">
+            <label>類別</label>
+            <select id="shiftKind">
+              <option value="work">出勤班別</option>
+              <option value="rest">休息日</option>
+              <option value="holiday">例假日</option>
+            </select>
+          </div>
+          <div class="field"><label>顏色</label><input id="shiftColor" type="color" value="#2563eb" /></div>
+          <button id="saveShiftBtn" class="primary" type="button">儲存班次</button>
+        </div>
+        <div class="card">
+          <h4>現有班次清單</h4>
+          <table>
+            <thead><tr><th>名稱</th><th>類別</th><th>工時</th><th>操作</th></tr></thead>
+            <tbody id="shiftTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 工時與假別統計 -->
+    <section id="tab-stats" class="panel">
+      <div class="cal-header">
+        <h3 id="statsTitle">本月統計</h3>
+        <select id="statsGroup">
+          <option value="A">A 組</option>
+          <option value="B">B 組</option>
+          <option value="C">C 組</option>
+          <option value="D">D 組</option>
+        </select>
+      </div>
+      <div class="stats-grid" id="statsCards"></div>
+      <table>
+        <thead><tr><th>班次 / 假別</th><th>天數</th><th>總工時</th></tr></thead>
+        <tbody id="statsTableBody"></tbody>
+      </table>
+    </section>
+
+    <!-- 5. 匯出 / 備份 -->
+    <section id="tab-io" class="panel">
+      <h3>匯出與備份</h3>
+      <div class="toolbar" style="margin-bottom:12px;">
+        <button id="exportJsonBtn" type="button">匯出 JSON 備份</button>
+        <label class="button" style="cursor:pointer;">
+          <input id="importJsonInput" type="file" accept="application/json" style="display:none;" />
+          <button type="button" onclick="document.getElementById('importJsonInput').click()">還原 JSON</button>
+        </label>
+        <button id="exportCsvBtn" type="button">匯出目前組別 CSV</button>
+        <button id="exportIcsBtn" class="primary" type="button">匯出 .ics 行事曆（含提醒）</button>
+      </div>
+      <p class="note">所有排班資料皆保存在本機 <code>localStorage</code>。若要安裝成 App，請透過 HTTPS 或 localhost 開啟本頁。</p>
+    </section>
+  </main>
+
+  <!-- 編輯單日班次 Dialog -->
+  <dialog id="dayDialog">
+    <h3 id="dialogTitle">編輯日期</h3>
+    <div id="dialogCurrentShifts" class="shift-list"></div>
+    <div class="note">點擊下方班次加入當日：</div>
+    <div id="dialogAddShifts" class="shift-list"></div>
+    <div class="toolbar" style="justify-content:flex-end; margin-top:12px;">
+      <button id="clearDayBtn" class="danger" type="button">清空當日</button>
+      <button id="closeDialogBtn" type="button">關閉</button>
+    </div>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'shift_helper_abcd_v1';
+    const GROUPS = ['A', 'B', 'C', 'D'];
+    const DEFAULT_SHIFTS = [
+      { id: 'D', name: '早班', hours: 8, kind: 'work', color: '#2563eb' },
+      { id: 'E', name: '中班', hours: 8, kind: 'work', color: '#0891b2' },
+      { id: 'N', name: '夜班', hours: 8, kind: 'work', color: '#4f46e5' },
+      { id: 'REST', name: '休息日', hours: 0, kind: 'rest', color: '#16a34a' },
+      { id: 'HOL', name: '例假日', hours: 0, kind: 'holiday', color: '#d97706' }
+    ];
+
+    function fmtDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return {
+        dark: false,
+        compare: false,
+        currentGroup: 'A',
+        viewYear: new Date().getFullYear(),
+        viewMonth: new Date().getMonth(),
+        shifts: DEFAULT_SHIFTS,
+        schedules: { A: {}, B: {}, C: {}, D: {} },
+        offsets: { A: 0, B: 1, C: 2, D: 3 }
+      };
+    }
+
+    let state = loadState();
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getShift(id) {
+      return state.shifts.find(s => s.id === id) || { id, name: id, hours: 0, kind: 'work', color: '#64748b' };
+    }
+
+    // Tabs
+    document.querySelectorAll('.tabs button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active-tab'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active-tab');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'stats') renderStats();
+        if (btn.dataset.tab === 'shifts') renderShiftTable();
+        if (btn.dataset.tab === 'cycle') populateCycleSelects();
+      });
+    });
+
+    // Header controls
+    const groupSelect = document.getElementById('groupSelect');
+    groupSelect.value = state.currentGroup;
+    groupSelect.addEventListener('change', () => {
+      state.currentGroup = groupSelect.value;
+      saveState();
+      renderCalendar();
+    });
+
+    const toggleCompareBtn = document.getElementById('toggleCompareBtn');
+    function updateCompareBtn() {
+      toggleCompareBtn.textContent = `ABCD 對照：${state.compare ? '開' : '關'}`;
+      toggleCompareBtn.classList.toggle('primary', state.compare);
+    }
+    toggleCompareBtn.addEventListener('click', () => {
+      state.compare = !state.compare;
+      updateCompareBtn();
+      saveState();
+      renderCalendar();
+    });
+
+    const themeBtn = document.getElementById('themeBtn');
+    function applyTheme() {
+      document.body.classList.toggle('dark', !!state.dark);
+      themeBtn.textContent = state.dark ? '淺色模式' : '深色模式';
+    }
+    themeBtn.addEventListener('click', () => {
+      state.dark = !state.dark;
+      applyTheme();
+      saveState();
+    });
+
+    // Calendar
+    const dowRow = document.getElementById('dowRow');
+    ['日', '一', '二', '三', '四', '五', '六'].forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'dow';
+      el.textContent = d;
+      dowRow.appendChild(el);
+    });
+
+    let activeDialogDate = null;
+    const dayDialog = document.getElementById('dayDialog');
+
+    function renderCalendar() {
+      const y = state.viewYear;
+      const m = state.viewMonth;
+      document.getElementById('monthLabel').textContent = `${y} 年 ${m + 1} 月`;
+      document.getElementById('jumpMonthInput').value = `${y}-${String(m + 1).padStart(2, '0')}`;
+
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(y, m, 1);
+      const startOffset = firstDay.getDay();
+      const startDate = new Date(y, m, 1 - startOffset);
+      const todayStr = fmtDate(new Date());
+
+      for (let i = 0; i < 42; i++) {
+        const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+        const dateStr = fmtDate(cur);
+        const cell = document.createElement('div');
+        cell.className = 'day-cell';
+        if (cur.getMonth() !== m) cell.classList.add('other-month');
+        if (dateStr === todayStr) cell.classList.add('today');
+
+        const top = document.createElement('div');
+        top.className = 'day-top';
+        top.innerHTML = `<span>${cur.getDate()}</span><span class="note">${state.compare ? 'ABCD' : state.currentGroup + '組'}</span>`;
+        cell.appendChild(top);
+
+        if (state.compare) {
+          const row = document.createElement('div');
+          row.className = 'compare-row';
+          GROUPS.forEach(g => {
+            const ids = state.schedules[g]?.[dateStr] || [];
+            const first = ids[0] ? getShift(ids[0]) : null;
+            const tag = document.createElement('span');
+            tag.className = 'compare-tag';
+            tag.style.background = first ? first.color : '#94a3b8';
+            tag.textContent = g + (first ? first.id[0] : '-');
+            row.appendChild(tag);
+          });
+          cell.appendChild(row);
+        } else {
+          const ids = state.schedules[state.currentGroup]?.[dateStr] || [];
+          ids.forEach(id => {
+            const s = getShift(id);
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.style.background = s.color;
+            badge.textContent = `${s.name}${s.hours ? ` (${s.hours}h)` : ''}`;
+            cell.appendChild(badge);
+          });
+        }
+
+        cell.addEventListener('click', () => openDayDialog(dateStr));
+        grid.appendChild(cell);
+      }
+    }
+
+    function openDayDialog(dateStr) {
+      activeDialogDate = dateStr;
+      document.getElementById('dialogTitle').textContent = `${state.currentGroup} 組 — ${dateStr}`;
+      renderDialogShifts();
+      dayDialog.showModal();
+    }
+
+    function renderDialogShifts() {
+      const list = state.schedules[state.currentGroup][activeDialogDate] || [];
+      const curBox = document.getElementById('dialogCurrentShifts');
+      const addBox = document.getElementById('dialogAddShifts');
+      curBox.innerHTML = '';
+      addBox.innerHTML = '';
+
+      if (!list.length) {
+        curBox.innerHTML = '<span class="note">尚無班次</span>';
+      } else {
+        list.forEach((id, idx) => {
+          const s = getShift(id);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'shift-chip';
+          btn.style.background = s.color;
+          btn.textContent = `${s.name} ✕`;
+          btn.addEventListener('click', () => {
+            list.splice(idx, 1);
+            if (!list.length) delete state.schedules[state.currentGroup][activeDialogDate];
+            saveState();
+            renderDialogShifts();
+            renderCalendar();
+          });
+          curBox.appendChild(btn);
+        });
+      }
+
+      state.shifts.forEach(s => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'shift-chip';
+        btn.style.background = s.color;
+        btn.textContent = `+ ${s.name}`;
+        btn.addEventListener('click', () => {
+          if (!state.schedules[state.currentGroup][activeDialogDate]) {
+            state.schedules[state.currentGroup][activeDialogDate] = [];
+          }
+          state.schedules[state.currentGroup][activeDialogDate].push(s.id);
+          saveState();
+          renderDialogShifts();
+          renderCalendar();
+        });
+        addBox.appendChild(btn);
+      });
+    }
+
+    document.getElementById('clearDayBtn').addEventListener('click', () => {
+      delete state.schedules[state.currentGroup][activeDialogDate];
+      saveState();
+      renderDialogShifts();
+      renderCalendar();
+    });
+    document.getElementById('closeDialogBtn').addEventListener('click', () => dayDialog.close());
+
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      state.viewMonth--;
+      if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+      renderCalendar();
+    });
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      state.viewMonth++;
+      if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+      renderCalendar();
+    });
+    document.getElementById('todayBtn').addEventListener('click', () => {
+      const now = new Date();
+      state.viewYear = now.getFullYear();
+      state.viewMonth = now.getMonth();
+      renderCalendar();
+    });
+    document.getElementById('jumpMonthInput').addEventListener('change', (e) => {
+      if (!e.target.value) return;
+      const [y, m] = e.target.value.split('-').map(Number);
+      state.viewYear = y;
+      state.viewMonth = m - 1;
+      renderCalendar();
+    });
+
+    // Cycle generator (做2休2 + 休息日/例假日自訂)
+    function populateCycleSelects() {
+      const d1 = document.getElementById('day1Shift');
+      const d2 = document.getElementById('day2Shift');
+      const d3 = document.getElementById('day3OffType');
+      const d4 = document.getElementById('day4OffType');
+
+      const workShifts = state.shifts.filter(s => s.kind === 'work');
+      const offShifts = state.shifts.filter(s => s.kind !== 'work');
+
+      d1.innerHTML = (workShifts.length ? workShifts : state.shifts).map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      d2.innerHTML = (workShifts.length ? workShifts : state.shifts).map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      if (state.shifts.some(s => s.id === 'N')) d2.value = 'N';
+
+      const offOptions = (offShifts.length ? offShifts : state.shifts).map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      d3.innerHTML = offOptions;
+      d4.innerHTML = offOptions;
+      if (state.shifts.some(s => s.id === 'REST')) d3.value = 'REST';
+      if (state.shifts.some(s => s.id === 'HOL')) d4.value = 'HOL';
+
+      document.getElementById('offsetA').value = state.offsets.A ?? 0;
+      document.getElementById('offsetB').value = state.offsets.B ?? 1;
+      document.getElementById('offsetC').value = state.offsets.C ?? 2;
+      document.getElementById('offsetD').value = state.offsets.D ?? 3;
+      if (!document.getElementById('cycleStartDate').value) {
+        document.getElementById('cycleStartDate').value = fmtDate(new Date());
+      }
+    }
+
+    document.getElementById('applyCycleBtn').addEventListener('click', () => {
+      const target = document.getElementById('cycleGroup').value;
+      const startStr = document.getElementById('cycleStartDate').value;
+      const days = Math.max(1, Number(document.getElementById('cycleDays').value) || 365);
+      if (!startStr) return;
+
+      state.offsets = {
+        A: Number(document.getElementById('offsetA').value) || 0,
+        B: Number(document.getElementById('offsetB').value) || 0,
+        C: Number(document.getElementById('offsetC').value) || 0,
+        D: Number(document.getElementById('offsetD').value) || 0
+      };
+
+      const pattern = [
+        document.getElementById('day1Shift').value,
+        document.getElementById('day2Shift').value,
+        document.getElementById('day3OffType').value,
+        document.getElementById('day4OffType').value
+      ];
+
+      const groupsToApply = target === 'ALL' ? GROUPS : [target];
+      const [sy, sm, sd] = startStr.split('-').map(Number);
+
+      groupsToApply.forEach(g => {
+        const offset = state.offsets[g] || 0;
+        for (let i = 0; i < days; i++) {
+          const cur = new Date(sy, sm - 1, sd + i);
+          const shiftId = pattern[(i + offset) % 4];
+          state.schedules[g][fmtDate(cur)] = [shiftId];
+        }
+      });
+
+      saveState();
+      renderCalendar();
+      document.getElementById('cycleStatus').textContent = `已套用 ${groupsToApply.join('/')} 組共 ${days} 天。`;
+    });
+
+    // Shift management
+    function renderShiftTable() {
+      const tbody = document.getElementById('shiftTableBody');
+      tbody.innerHTML = '';
+      state.shifts.forEach(s => {
+        const tr = document.createElement('tr');
+        const kindLabel = s.kind === 'rest' ? '休息日' : s.kind === 'holiday' ? '例假日' : '出勤';
+        tr.innerHTML = `
+          <td><span class="badge" style="background:${s.color}">${s.name} (${s.id})</span></td>
+          <td>${kindLabel}</td>
+          <td>${s.hours}h</td>
+          <td><button type="button" data-del="${s.id}">刪除</button></td>
+        `;
+        tr.querySelector('[data-del]').addEventListener('click', () => {
+          state.shifts = state.shifts.filter(item => item.id !== s.id);
+          saveState();
+          renderShiftTable();
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('saveShiftBtn').addEventListener('click', () => {
+      const id = document.getElementById('shiftCode').value.trim().toUpperCase();
+      const name = document.getElementById('shiftName').value.trim();
+      const hours = Number(document.getElementById('shiftHours').value) || 0;
+      const kind = document.getElementById('shiftKind').value;
+      const color = document.getElementById('shiftColor').value;
+      if (!id || !name) return;
+
+      const idx = state.shifts.findIndex(s => s.id === id);
+      const item = { id, name, hours, kind, color };
+      if (idx >= 0) state.shifts[idx] = item;
+      else state.shifts.push(item);
+
+      saveState();
+      renderShiftTable();
+      renderCalendar();
+    });
+
+    // Stats
+    const statsGroup = document.getElementById('statsGroup');
+    statsGroup.addEventListener('change', renderStats);
+
+    function renderStats() {
+      const g = statsGroup.value;
+      const y = state.viewYear;
+      const m = state.viewMonth;
+      document.getElementById('statsTitle').textContent = `${g} 組 — ${y} 年 ${m + 1} 月統計`;
+
+      const prefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
+      const map = {};
+      let workDays = 0, restDays = 0, holidayDays = 0, totalHours = 0;
+
+      Object.entries(state.schedules[g] || {}).forEach(([dateStr, ids]) => {
+        if (!dateStr.startsWith(prefix)) return;
+        ids.forEach(id => {
+          const s = getShift(id);
+          if (!map[id]) map[id] = { shift: s, days: 0, hours: 0 };
+          map[id].days += 1;
+          map[id].hours += s.hours;
+          totalHours += s.hours;
+          if (s.kind === 'rest') restDays++;
+          else if (s.kind === 'holiday') holidayDays++;
+          else workDays++;
+        });
+      });
+
+      document.getElementById('statsCards').innerHTML = `
+        <div class="stat-box"><div class="num">${totalHours}h</div><div class="lbl">總工時</div></div>
+        <div class="stat-box"><div class="num">${workDays}</div><div class="lbl">出勤班次</div></div>
+        <div class="stat-box"><div class="num">${restDays}</div><div class="lbl">休息日</div></div>
+        <div class="stat-box"><div class="num">${holidayDays}</div><div class="lbl">例假日</div></div>
+      `;
+
+      const tbody = document.getElementById('statsTableBody');
+      tbody.innerHTML = Object.values(map).map(row => `
+        <tr><td>${row.shift.name}</td><td>${row.days}</td><td>${row.hours}h</td></tr>
+      `).join('') || '<tr><td colspan="3" class="note">本月尚無排班資料</td></tr>';
+    }
+
+    // Export / Import
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      downloadFile('shift-helper-backup.json', JSON.stringify(state, null, 2), 'application/json');
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const parsed = JSON.parse(await file.text());
+      state = { ...state, ...parsed };
+      saveState();
+      applyTheme();
+      updateCompareBtn();
+      renderCalendar();
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const g = state.currentGroup;
+      const rows = [['日期', '組別', '班次代碼', '班次名稱', '工時']];
+      Object.keys(state.schedules[g] || {}).sort().forEach(dateStr => {
+        state.schedules[g][dateStr].forEach(id => {
+          const s = getShift(id);
+          rows.push([dateStr, g, s.id, s.name, s.hours]);
+        });
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadFile(`shift-${g}.csv`, '\uFEFF' + csv, 'text/csv;charset=utf-8;');
+    });
+
+    document.getElementById('exportIcsBtn').addEventListener('click', () => {
+      const g = state.currentGroup;
+      const lines = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//ShiftHelper//ABCD//ZH'
+      ];
+      Object.keys(state.schedules[g] || {}).sort().forEach(dateStr => {
+        const ids = state.schedules[g][dateStr];
+        const summary = ids.map(id => getShift(id).name).join(' / ');
+        const compact = dateStr.replace(/-/g, '');
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:${g}-${compact}@shift-helper`,
+          `DTSTART;VALUE=DATE:${compact}`,
+          `SUMMARY:[${g}組] ${summary}`,
+          'BEGIN:VALARM',
+          'ACTION:DISPLAY',
+          'DESCRIPTION:排班提醒',
+          'TRIGGER:-PT30M',
+          'END:VALARM',
+          'END:VEVENT'
+        );
+      });
+      lines.push('END:VCALENDAR');
+      downloadFile(`shift-${g}.ics`, lines.join('\r\n'), 'text/calendar;charset=utf-8;');
+    });
+
+    // PWA Install prompt & Service Worker
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // Init
+    applyTheme();
+    updateCompareBtn();
+    populateCycleSelects();
+    renderCalendar();
+  </script>
+</body>
+</html>
