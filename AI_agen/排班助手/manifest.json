@@ -1,0 +1,23 @@
+{
+  "name": "排班助手",
+  "short_name": "排班助手",
+  "description": "做2休2輪班與A/B/C/D四組排班工具",
+  "start_url": "./排班助手.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "./Calendar.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./Calendar.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
