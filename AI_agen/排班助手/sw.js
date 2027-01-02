@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shift-helper-v2';
+const CACHE_NAME = 'shift-helper-v3';
 const ASSETS = [
   './',
   './排班助手.html',
