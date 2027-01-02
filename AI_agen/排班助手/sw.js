@@ -1,7 +1,7 @@
-const CACHE_NAME = 'shift-helper-v4';
+const CACHE_NAME = 'shift-helper-v5';
 const ASSETS = [
   './',
-  './index.html',
+  './排班助手.html',
   './manifest.json',
   './Calendar.png',
   encodeURI('./排班助手qrcode.png')
@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
         caches.match(event.request).then(
           (cached) =>
             cached ||
-            caches.match('./index.html') ||
+            caches.match('./排班助手.html') ||
             new Response('Offline', { status: 503, statusText: 'Service Unavailable' })
         )
       )

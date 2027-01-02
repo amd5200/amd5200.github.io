@@ -154,7 +154,7 @@
       padding: 4px 0;
     }
     .day-cell {
-      min-height: 98px;
+      min-height: 104px;
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 6px;
@@ -174,6 +174,15 @@
       align-items: center;
       gap: 4px;
       font-size: 0.85rem;
+      font-weight: 700;
+    }
+    .lunar-sub {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.1;
+    }
+    .lunar-sub.solar-term {
+      color: #0284c7;
       font-weight: 700;
     }
     .hol-tag {
@@ -216,6 +225,35 @@
       font-weight: 700;
       flex: 1;
       text-align: center;
+    }
+
+    /* 28天自訂輪班序列（參考截圖） */
+    .seq-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .seq-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      padding: 6px 4px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .seq-item .seq-day {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .seq-item .seq-badge {
+      display: block;
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 2px;
+      border-radius: 6px;
     }
 
     .grid-2 {
@@ -340,6 +378,7 @@
           <button id="todayBtn" type="button" data-i18n="today">今天</button>
         </div>
         <div class="toolbar">
+          <label class="note"><input id="showLunarToggle" type="checkbox" checked /> <span data-i18n="showLunar">顯示農曆</span></label>
           <label class="note"><input id="showHolidaysToggle" type="checkbox" checked /> <span data-i18n="showHolidays">顯示國定假日／補班</span></label>
           <input id="jumpMonthInput" type="month" />
         </div>
@@ -353,28 +392,31 @@
       </div>
     </section>
 
-    <!-- 2. 做2休2週期設定 -->
+    <!-- 2. 做2休2週期設定（單一組別設置 + 預覽 + 其他組別自動連動） -->
     <section id="tab-cycle" class="panel">
-      <h3 data-i18n="cycleTitle">做 2 休 2 輪班產生器（支援自訂休息日／例假日）</h3>
+      <h3 data-i18n="cycleTitle">輪班詳細資料與預覽（單組設定後自動連動其餘組別）</h3>
       <div class="grid-2">
         <div class="card">
           <div class="field">
-            <label data-i18n="cycleTargetGroup">套用目標組別</label>
-            <select id="cycleGroup">
-              <option value="ALL" data-i18n="allGroups">全部四組（A / B / C / D 依各自偏移）</option>
-              <option value="A" data-i18n="onlyA">僅 A 組</option>
-              <option value="B" data-i18n="onlyB">僅 B 組</option>
-              <option value="C" data-i18n="onlyC">僅 C 組</option>
-              <option value="D" data-i18n="onlyD">僅 D 組</option>
+            <label data-i18n="baseGroupLabel">基準設定組別（以此組排序連動其他組別）</label>
+            <select id="cycleBaseGroup">
+              <option value="A">A</option>
+              <option value="B">B</option>
+              <option value="C">C</option>
+              <option value="D">D</option>
             </select>
           </div>
           <div class="field">
-            <label data-i18n="startDate">起始日期</label>
+            <label data-i18n="startDate">開始日期</label>
             <input id="cycleStartDate" type="date" />
           </div>
           <div class="field">
-            <label data-i18n="cycleDaysLabel">套用天數（預設 365 天）</label>
-            <input id="cycleDays" type="number" min="1" max="1095" value="365" />
+            <label data-i18n="endDate">結束日期</label>
+            <input id="cycleEndDate" type="date" />
+          </div>
+          <div class="toolbar">
+            <button id="fill28From22Btn" type="button" data-i18n="fill28From22">套用做2休2填入28天</button>
+            <label class="note"><input id="autoSyncOthersToggle" type="checkbox" checked /> <span data-i18n="autoSyncOthers">自動產生其餘組別</span></label>
           </div>
         </div>
 
@@ -399,18 +441,39 @@
       </div>
 
       <div class="card" style="margin-top:12px;">
-        <strong data-i18n="offsetTitle">四組循環偏移（0～3 天，可依實際輪班錯開）</strong>
+        <div class="cal-header" style="margin-bottom:4px;">
+          <strong data-i18n="seq28Title">28 天輪班序列（點擊任一天可切換班次）</strong>
+          <span class="note" data-i18n="seq28Tip">做2休2預設：早班、夜班、休息日、例假日</span>
+        </div>
+        <div class="seq-grid" id="seq28Grid"></div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <strong data-i18n="offsetTitle">四組循環偏移（相對基準組別之錯開天數）</strong>
         <div class="grid-2" style="margin-top:8px;">
-          <div class="field"><label data-i18n="offsetA">A 組偏移天數</label><input id="offsetA" type="number" min="0" max="3" value="0" /></div>
-          <div class="field"><label data-i18n="offsetB">B 組偏移天數</label><input id="offsetB" type="number" min="0" max="3" value="1" /></div>
-          <div class="field"><label data-i18n="offsetC">C 組偏移天數</label><input id="offsetC" type="number" min="0" max="3" value="2" /></div>
-          <div class="field"><label data-i18n="offsetD">D 組偏移天數</label><input id="offsetD" type="number" min="0" max="3" value="3" /></div>
+          <div class="field"><label>A</label><input id="offsetA" type="number" min="0" max="27" value="0" /></div>
+          <div class="field"><label>B</label><input id="offsetB" type="number" min="0" max="27" value="1" /></div>
+          <div class="field"><label>C</label><input id="offsetC" type="number" min="0" max="27" value="2" /></div>
+          <div class="field"><label>D</label><input id="offsetD" type="number" min="0" max="27" value="3" /></div>
         </div>
       </div>
 
       <div class="toolbar" style="margin-top:12px;">
         <button id="applyCycleBtn" class="primary" type="button" data-i18n="applyCycle">一鍵產生輪班表</button>
         <span id="cycleStatus" class="note"></span>
+      </div>
+
+      <div class="card" style="margin-top:14px;">
+        <div class="cal-header">
+          <strong data-i18n="previewTitle">輪班預覽（含農曆）</strong>
+          <div class="toolbar">
+            <button id="prevPreviewBtn" type="button">◀</button>
+            <span id="previewMonthLabel"></span>
+            <button id="nextPreviewBtn" type="button">▶</button>
+          </div>
+        </div>
+        <div class="cal-grid" id="previewDowRow"></div>
+        <div class="cal-grid" id="previewGrid"></div>
       </div>
     </section>
 
@@ -524,7 +587,7 @@
     const SHARE_URL = 'https://amd5200.github.io/AI_agen/排班助手/排班助手.html';
     const QR_IMAGE_URL = encodeURI('./排班助手qrcode.png');
     const README_URL = 'https://github.com/amd5200/amd5200.github.io/tree/main/AI_agen/%E6%8E%92%E7%8F%AD%E5%8A%A9%E6%89%8B';
-    const STORAGE_KEY = 'shift_helper_abcd_v3';
+    const STORAGE_KEY = 'shift_helper_abcd_v4';
     const GROUPS = ['A', 'B', 'C', 'D'];
 
     const DEFAULT_SHIFTS = [
@@ -583,25 +646,64 @@
       '2027-12-25': { name: '行憲紀念日', en: 'Constitution Day', type: 'holiday' }
     };
 
+    const SOLAR_TERMS = {
+      '01-05': '小寒', '01-20': '大寒', '02-04': '立春', '02-19': '雨水',
+      '03-05': '驚蟄', '03-20': '春分', '04-05': '清明', '04-20': '穀雨',
+      '05-05': '立夏', '05-21': '小滿', '06-06': '芒種', '06-21': '夏至',
+      '07-07': '小暑', '07-22': '大暑', '08-07': '立秋', '08-23': '處暑',
+      '09-07': '白露', '09-23': '秋分', '10-08': '寒露', '10-23': '霜降',
+      '11-07': '立冬', '11-22': '小雪', '12-07': '大雪', '12-21': '冬至'
+    };
+
+    const CN_DAY_MAP = [
+      '', '初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十',
+      '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '廿十',
+      '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十'
+    ];
+    const CN_MONTH_MAP = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '冬', '臘'];
+
+    const lunarFmt = new Intl.DateTimeFormat('zh-Hant-TW-u-ca-chinese', {
+      month: 'numeric',
+      day: 'numeric'
+    });
+
+    function getLunarText(dateObj) {
+      const mmdd = `${String(dateObj.getMonth() + 1).padStart(2, '0')}-${String(dateObj.getDate()).padStart(2, '0')}`;
+      if (SOLAR_TERMS[mmdd]) return { text: SOLAR_TERMS[mmdd], isTerm: true };
+
+      const parts = lunarFmt.formatToParts(dateObj);
+      const mRaw = Number((parts.find(p => p.type === 'month')?.value || '1').replace(/[^\d]/g, '')) || 1;
+      const dRaw = Number((parts.find(p => p.type === 'day')?.value || '1').replace(/[^\d]/g, '')) || 1;
+      const isLeap = parts.some(p => p.type === 'relatedYear' || p.value.includes('閏'));
+
+      if (dRaw === 1) {
+        const mName = CN_MONTH_MAP[(mRaw - 1) % 12] || `${mRaw}`;
+        return { text: `${isLeap ? '閏' : ''}${mName}月`, isTerm: false };
+      }
+      return { text: CN_DAY_MAP[dRaw] || `${dRaw}`, isTerm: false };
+    }
+
     const I18N = {
       zh: {
         brand: '排班助手', group: '組別：', groupSuffix: '組', readme: '使用說明', qr: 'QR Code', langBtn: 'EN',
         install: '安裝 App', dark: '深色模式', light: '淺色模式',
         compareOff: 'ABCD 對照：關', compareOn: 'ABCD 對照：開',
         tabCalendar: '月曆排班', tabCycle: '做2休2週期設定', tabShifts: '班次與假別管理', tabStats: '工時與假別統計', tabIo: '匯出 / 備份',
-        prevMonth: '◀ 上月', nextMonth: '下月 ▶', today: '今天', showHolidays: '顯示國定假日／補班',
+        prevMonth: '◀ 上月', nextMonth: '下月 ▶', today: '今天', showLunar: '顯示農曆', showHolidays: '顯示國定假日／補班',
         legendHoliday: '國定假日 / 補假', legendMakeup: '補班日',
         calendarNote: '點擊任一日期可編輯班次與自訂假日/補班。2026–2027 依政府「只補假不補班」原則無排定補班日。',
         dows: ['日', '一', '二', '三', '四', '五', '六'],
         monthFmt: (y, m) => `${y} 年 ${m + 1} 月`,
-        cycleTitle: '做 2 休 2 輪班產生器（支援自訂休息日／例假日）',
-        cycleTargetGroup: '套用目標組別', allGroups: '全部四組（A / B / C / D 依各自偏移）',
-        onlyA: '僅 A 組', onlyB: '僅 B 組', onlyC: '僅 C 組', onlyD: '僅 D 組',
-        startDate: '起始日期', cycleDaysLabel: '套用天數（預設 365 天）',
+        cycleTitle: '輪班詳細資料與預覽（單組設定後自動連動其餘組別）',
+        baseGroupLabel: '基準設定組別（以此組排序連動其他組別）',
+        startDate: '開始日期', endDate: '結束日期',
+        fill28From22: '套用做2休2填入28天', autoSyncOthers: '自動產生其餘組別',
         day1Label: '第 1 天班別', day2Label: '第 2 天班別', day3Label: '第 3 天放假日別（休息日 / 例假日）', day4Label: '第 4 天放假日別（休息日 / 例假日）',
-        offsetTitle: '四組循環偏移（0～3 天，可依實際輪班錯開）',
-        offsetA: 'A 組偏移天數', offsetB: 'B 組偏移天數', offsetC: 'C 組偏移天數', offsetD: 'D 組偏移天數',
-        applyCycle: '一鍵產生輪班表', appliedMsg: (g, d) => `已套用 ${g} 組共 ${d} 天。`,
+        seq28Title: '28 天輪班序列（點擊任一天可切換班次）', seq28Tip: '做2休2預設：早班、夜班、休息日、例假日',
+        dayPrefix: '第', daySuffix: '天',
+        offsetTitle: '四組循環偏移（相對基準組別之錯開天數）',
+        applyCycle: '一鍵產生輪班表', appliedMsg: (g, d) => `已套用 ${g} 共 ${d} 天。`,
+        previewTitle: '輪班預覽（含農曆）',
         shiftMgmtTitle: '班次與假別管理', shiftFormTitle: '新增 / 更新班次或假別',
         shiftCodeLbl: '代碼（如 D、N、REST、HOL）', shiftNameLbl: '名稱（如 早班、夜班、休息日、例假日）',
         shiftHoursLbl: '工時（小時，放假可填 0）', shiftKindLbl: '類別',
@@ -624,19 +726,21 @@
         install: 'Install App', dark: 'Dark Mode', light: 'Light Mode',
         compareOff: 'ABCD Compare: OFF', compareOn: 'ABCD Compare: ON',
         tabCalendar: 'Calendar', tabCycle: '2-On/2-Off Cycle', tabShifts: 'Shifts & Leave', tabStats: 'Stats', tabIo: 'Export / Backup',
-        prevMonth: '◀ Prev', nextMonth: 'Next ▶', today: 'Today', showHolidays: 'Show Holidays / Makeup',
+        prevMonth: '◀ Prev', nextMonth: 'Next ▶', today: 'Today', showLunar: 'Show Lunar', showHolidays: 'Show Holidays / Makeup',
         legendHoliday: 'Holiday / Comp Off', legendMakeup: 'Makeup Workday',
         calendarNote: 'Click any date to edit shifts or custom holidays. 2026–2027 Taiwan schedules have no scheduled makeup workdays.',
         dows: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
         monthFmt: (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`,
-        cycleTitle: '2-On / 2-Off Generator (Custom Rest / Statutory Off)',
-        cycleTargetGroup: 'Target Group', allGroups: 'All 4 Groups (A / B / C / D with offsets)',
-        onlyA: 'Group A only', onlyB: 'Group B only', onlyC: 'Group C only', onlyD: 'Group D only',
-        startDate: 'Start Date', cycleDaysLabel: 'Days to Generate (default 365)',
+        cycleTitle: 'Roster Details & Preview (Auto-syncs other groups)',
+        baseGroupLabel: 'Base Group (Syncs other groups by offset)',
+        startDate: 'Start Date', endDate: 'End Date',
+        fill28From22: 'Fill 28 Days (2-On/2-Off)', autoSyncOthers: 'Auto-generate other groups',
         day1Label: 'Day 1 Shift', day2Label: 'Day 2 Shift', day3Label: 'Day 3 Off Type (Rest / Statutory)', day4Label: 'Day 4 Off Type (Rest / Statutory)',
-        offsetTitle: 'Group Cycle Offsets (0–3 days)',
-        offsetA: 'Group A Offset', offsetB: 'Group B Offset', offsetC: 'Group C Offset', offsetD: 'Group D Offset',
+        seq28Title: '28-Day Sequence (Click to cycle shift)', seq28Tip: 'Default: Day, Night, Rest, Statutory Off',
+        dayPrefix: 'D', daySuffix: '',
+        offsetTitle: 'Group Offsets (Relative to base group)',
         applyCycle: 'Generate Schedule', appliedMsg: (g, d) => `Applied to ${g} for ${d} days.`,
+        previewTitle: 'Schedule Preview (with Lunar)',
         shiftMgmtTitle: 'Shifts & Leave Types', shiftFormTitle: 'Add / Update Shift',
         shiftCodeLbl: 'Code (e.g. D, N, REST, HOL)', shiftNameLbl: 'Name (e.g. Day, Night, Rest)',
         shiftHoursLbl: 'Hours (0 for off days)', shiftKindLbl: 'Type',
@@ -665,17 +769,26 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('shift_helper_abcd_v2') || localStorage.getItem('shift_helper_abcd_v1');
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('shift_helper_abcd_v3') || localStorage.getItem('shift_helper_abcd_v2');
         if (raw) {
           const parsed = JSON.parse(raw);
+          const now = new Date();
           return {
             lang: 'zh',
             dark: false,
             compare: false,
+            showLunar: true,
             showHolidays: true,
+            autoSyncOthers: true,
             currentGroup: 'A',
-            viewYear: new Date().getFullYear(),
-            viewMonth: new Date().getMonth(),
+            cycleBaseGroup: 'A',
+            cycleStartDate: fmtDate(now),
+            cycleEndDate: fmtDate(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())),
+            seq28: Array.from({ length: 28 }, (_, i) => ['D', 'N', 'REST', 'HOL'][i % 4]),
+            viewYear: now.getFullYear(),
+            viewMonth: now.getMonth(),
+            previewYear: now.getFullYear(),
+            previewMonth: now.getMonth(),
             shifts: DEFAULT_SHIFTS,
             schedules: { A: {}, B: {}, C: {}, D: {} },
             offsets: { A: 0, B: 1, C: 2, D: 3 },
@@ -684,14 +797,23 @@
           };
         }
       } catch (_) {}
+      const now = new Date();
       return {
         lang: 'zh',
         dark: false,
         compare: false,
+        showLunar: true,
         showHolidays: true,
+        autoSyncOthers: true,
         currentGroup: 'A',
-        viewYear: new Date().getFullYear(),
-        viewMonth: new Date().getMonth(),
+        cycleBaseGroup: 'A',
+        cycleStartDate: fmtDate(now),
+        cycleEndDate: fmtDate(new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())),
+        seq28: Array.from({ length: 28 }, (_, i) => ['D', 'N', 'REST', 'HOL'][i % 4]),
+        viewYear: now.getFullYear(),
+        viewMonth: now.getMonth(),
+        previewYear: now.getFullYear(),
+        previewMonth: now.getMonth(),
         shifts: DEFAULT_SHIFTS,
         schedules: { A: {}, B: {}, C: {}, D: {} },
         offsets: { A: 0, B: 1, C: 2, D: 3 },
@@ -740,13 +862,15 @@
         if (dict[key] && typeof dict[key] === 'string') el.textContent = dict[key];
       });
 
-      const dowRow = document.getElementById('dowRow');
-      dowRow.innerHTML = '';
-      dict.dows.forEach(d => {
-        const el = document.createElement('div');
-        el.className = 'dow';
-        el.textContent = d;
-        dowRow.appendChild(el);
+      ['dowRow', 'previewDowRow'].forEach(id => {
+        const row = document.getElementById(id);
+        row.innerHTML = '';
+        dict.dows.forEach(d => {
+          const el = document.createElement('div');
+          el.className = 'dow';
+          el.textContent = d;
+          row.appendChild(el);
+        });
       });
 
       applyTheme();
@@ -755,6 +879,8 @@
       renderShiftTable();
       renderStats();
       populateCycleSelects();
+      renderSeq28();
+      renderPreviewCalendar();
     }
 
     // Tabs
@@ -766,7 +892,11 @@
         document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
         if (btn.dataset.tab === 'stats') renderStats();
         if (btn.dataset.tab === 'shifts') renderShiftTable();
-        if (btn.dataset.tab === 'cycle') populateCycleSelects();
+        if (btn.dataset.tab === 'cycle') {
+          populateCycleSelects();
+          renderSeq28();
+          renderPreviewCalendar();
+        }
       });
     });
 
@@ -808,12 +938,22 @@
       saveState();
     });
 
+    const showLunarToggle = document.getElementById('showLunarToggle');
+    showLunarToggle.checked = state.showLunar !== false;
+    showLunarToggle.addEventListener('change', () => {
+      state.showLunar = showLunarToggle.checked;
+      saveState();
+      renderCalendar();
+      renderPreviewCalendar();
+    });
+
     const showHolidaysToggle = document.getElementById('showHolidaysToggle');
     showHolidaysToggle.checked = !!state.showHolidays;
     showHolidaysToggle.addEventListener('change', () => {
       state.showHolidays = showHolidaysToggle.checked;
       saveState();
       renderCalendar();
+      renderPreviewCalendar();
     });
 
     // QR Code Dialog
@@ -857,6 +997,7 @@
         if (dateStr === todayStr) cell.classList.add('today');
 
         const hol = state.showHolidays ? getHolidayInfo(dateStr) : null;
+        const lunar = getLunarText(cur);
         if (hol) cell.title = `${dateStr} ${holidayLabel(hol)}`;
 
         const top = document.createElement('div');
@@ -866,6 +1007,13 @@
           hol ? `<span class="hol-tag ${hol.type}">${holidayLabel(hol)}</span>` : `<span class="note">${state.compare ? 'ABCD' : state.currentGroup + suffix}</span>`
         }`;
         cell.appendChild(top);
+
+        if (state.showLunar !== false) {
+          const lEl = document.createElement('div');
+          lEl.className = `lunar-sub${lunar.isTerm ? ' solar-term' : ''}`;
+          lEl.textContent = lunar.text;
+          cell.appendChild(lEl);
+        }
 
         if (state.compare) {
           const row = document.createElement('div');
@@ -1004,7 +1152,12 @@
       renderCalendar();
     });
 
-    // Cycle generator
+    // Cycle & 28-day sequence & auto-sync other groups
+    const cycleBaseGroup = document.getElementById('cycleBaseGroup');
+    const cycleStartDate = document.getElementById('cycleStartDate');
+    const cycleEndDate = document.getElementById('cycleEndDate');
+    const autoSyncOthersToggle = document.getElementById('autoSyncOthersToggle');
+
     function populateCycleSelects() {
       const d1 = document.getElementById('day1Shift');
       const d2 = document.getElementById('day2Shift');
@@ -1024,21 +1177,101 @@
       if (state.shifts.some(s => s.id === 'REST')) d3.value = 'REST';
       if (state.shifts.some(s => s.id === 'HOL')) d4.value = 'HOL';
 
+      cycleBaseGroup.value = state.cycleBaseGroup || 'A';
+      cycleStartDate.value = state.cycleStartDate || fmtDate(new Date());
+      cycleEndDate.value = state.cycleEndDate || fmtDate(new Date());
+      autoSyncOthersToggle.checked = state.autoSyncOthers !== false;
+
       document.getElementById('offsetA').value = state.offsets.A ?? 0;
       document.getElementById('offsetB').value = state.offsets.B ?? 1;
       document.getElementById('offsetC').value = state.offsets.C ?? 2;
       document.getElementById('offsetD').value = state.offsets.D ?? 3;
-      if (!document.getElementById('cycleStartDate').value) {
-        document.getElementById('cycleStartDate').value = fmtDate(new Date());
+    }
+
+    function fill28From22() {
+      const pattern = [
+        document.getElementById('day1Shift').value,
+        document.getElementById('day2Shift').value,
+        document.getElementById('day3OffType').value,
+        document.getElementById('day4OffType').value
+      ];
+      state.seq28 = Array.from({ length: 28 }, (_, i) => pattern[i % 4]);
+      saveState();
+      renderSeq28();
+      renderPreviewCalendar();
+    }
+
+    function renderSeq28() {
+      const grid = document.getElementById('seq28Grid');
+      grid.innerHTML = '';
+      if (!Array.isArray(state.seq28) || state.seq28.length !== 28) {
+        state.seq28 = Array.from({ length: 28 }, (_, i) => ['D', 'N', 'REST', 'HOL'][i % 4]);
       }
+      state.seq28.forEach((id, idx) => {
+        const s = getShift(id);
+        const item = document.createElement('div');
+        item.className = 'seq-item';
+        item.innerHTML = `
+          <div class="seq-day">${t().dayPrefix}${idx + 1}${t().daySuffix}</div>
+          <span class="seq-badge" style="background:${s.color}">${shiftLabel(s)}</span>
+        `;
+        item.addEventListener('click', () => {
+          const curIdx = state.shifts.findIndex(x => x.id === id);
+          const next = state.shifts[(curIdx + 1) % state.shifts.length];
+          state.seq28[idx] = next.id;
+          saveState();
+          renderSeq28();
+          renderPreviewCalendar();
+        });
+        grid.appendChild(item);
+      });
+    }
+
+    document.getElementById('fill28From22Btn').addEventListener('click', fill28From22);
+    ['day1Shift', 'day2Shift', 'day3OffType', 'day4OffType'].forEach(id => {
+      document.getElementById(id).addEventListener('change', fill28From22);
+    });
+
+    cycleBaseGroup.addEventListener('change', () => {
+      state.cycleBaseGroup = cycleBaseGroup.value;
+      saveState();
+      renderPreviewCalendar();
+    });
+    cycleStartDate.addEventListener('change', () => {
+      state.cycleStartDate = cycleStartDate.value;
+      const [y, m] = cycleStartDate.value.split('-').map(Number);
+      if (y && m) { state.previewYear = y; state.previewMonth = m - 1; }
+      saveState();
+      renderPreviewCalendar();
+    });
+    cycleEndDate.addEventListener('change', () => {
+      state.cycleEndDate = cycleEndDate.value;
+      saveState();
+    });
+    autoSyncOthersToggle.addEventListener('change', () => {
+      state.autoSyncOthers = autoSyncOthersToggle.checked;
+      saveState();
+    });
+
+    function getCycleShiftForGroup(group, dayIndex) {
+      const seq = state.seq28;
+      const base = state.cycleBaseGroup || 'A';
+      const baseOffset = Number(state.offsets[base]) || 0;
+      const grpOffset = Number(state.offsets[group]) || 0;
+      const relOffset = group === base ? 0 : (grpOffset - baseOffset);
+      const idx = (((dayIndex + relOffset) % seq.length) + seq.length) % seq.length;
+      return seq[idx];
     }
 
     document.getElementById('applyCycleBtn').addEventListener('click', () => {
-      const target = document.getElementById('cycleGroup').value;
-      const startStr = document.getElementById('cycleStartDate').value;
-      const days = Math.max(1, Number(document.getElementById('cycleDays').value) || 365);
-      if (!startStr) return;
+      const startStr = cycleStartDate.value;
+      const endStr = cycleEndDate.value;
+      if (!startStr || !endStr) return;
 
+      state.cycleBaseGroup = cycleBaseGroup.value;
+      state.cycleStartDate = startStr;
+      state.cycleEndDate = endStr;
+      state.autoSyncOthers = autoSyncOthersToggle.checked;
       state.offsets = {
         A: Number(document.getElementById('offsetA').value) || 0,
         B: Number(document.getElementById('offsetB').value) || 0,
@@ -1046,27 +1279,77 @@
         D: Number(document.getElementById('offsetD').value) || 0
       };
 
-      const pattern = [
-        document.getElementById('day1Shift').value,
-        document.getElementById('day2Shift').value,
-        document.getElementById('day3OffType').value,
-        document.getElementById('day4OffType').value
-      ];
-
-      const groupsToApply = target === 'ALL' ? GROUPS : [target];
       const [sy, sm, sd] = startStr.split('-').map(Number);
+      const [ey, em, ed] = endStr.split('-').map(Number);
+      const start = new Date(sy, sm - 1, sd);
+      const end = new Date(ey, em - 1, ed);
+      const diffDays = Math.max(1, Math.floor((end - start) / 86400000) + 1);
 
-      groupsToApply.forEach(g => {
-        const offset = state.offsets[g] || 0;
-        for (let i = 0; i < days; i++) {
+      const targetGroups = state.autoSyncOthers ? GROUPS : [state.cycleBaseGroup];
+      targetGroups.forEach(g => {
+        for (let i = 0; i < diffDays; i++) {
           const cur = new Date(sy, sm - 1, sd + i);
-          state.schedules[g][fmtDate(cur)] = [pattern[(i + offset) % 4]];
+          state.schedules[g][fmtDate(cur)] = [getCycleShiftForGroup(g, i)];
         }
       });
 
       saveState();
       renderCalendar();
-      document.getElementById('cycleStatus').textContent = t().appliedMsg(groupsToApply.join('/'), days);
+      renderPreviewCalendar();
+      document.getElementById('cycleStatus').textContent = t().appliedMsg(targetGroups.join('/'), diffDays);
+    });
+
+    function renderPreviewCalendar() {
+      const y = state.previewYear;
+      const m = state.previewMonth;
+      const base = state.cycleBaseGroup || 'A';
+      document.getElementById('previewMonthLabel').textContent = `${base} — ${t().monthFmt(y, m)}`;
+
+      const grid = document.getElementById('previewGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(y, m, 1);
+      const startDate = new Date(y, m, 1 - firstDay.getDay());
+      const [sy, sm, sd] = (state.cycleStartDate || fmtDate(new Date())).split('-').map(Number);
+      const startMs = new Date(sy, sm - 1, sd).getTime();
+
+      for (let i = 0; i < 42; i++) {
+        const cur = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
+        const dateStr = fmtDate(cur);
+        const cell = document.createElement('div');
+        cell.className = 'day-cell';
+        if (cur.getMonth() !== m) cell.classList.add('other-month');
+
+        const hol = state.showHolidays ? getHolidayInfo(dateStr) : null;
+        const lunar = getLunarText(cur);
+        cell.innerHTML = `
+          <div class="day-top"><span>${cur.getDate()}</span>${hol ? `<span class="hol-tag ${hol.type}">${holidayLabel(hol)}</span>` : ''}</div>
+          ${state.showLunar !== false ? `<div class="lunar-sub${lunar.isTerm ? ' solar-term' : ''}">${lunar.text}</div>` : ''}
+        `;
+
+        const dayIdx = Math.floor((new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()).getTime() - startMs) / 86400000);
+        const shiftId = dayIdx >= 0 ? getCycleShiftForGroup(base, dayIdx) : (state.schedules[base]?.[dateStr]?.[0] || null);
+        if (shiftId) {
+          const s = getShift(shiftId);
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          badge.style.background = s.color;
+          badge.textContent = shiftLabel(s);
+          cell.appendChild(badge);
+        }
+        grid.appendChild(cell);
+      }
+    }
+
+    document.getElementById('prevPreviewBtn').addEventListener('click', () => {
+      state.previewMonth--;
+      if (state.previewMonth < 0) { state.previewMonth = 11; state.previewYear--; }
+      renderPreviewCalendar();
+    });
+    document.getElementById('nextPreviewBtn').addEventListener('click', () => {
+      state.previewMonth++;
+      if (state.previewMonth > 11) { state.previewMonth = 0; state.previewYear++; }
+      renderPreviewCalendar();
     });
 
     // Shift management
@@ -1107,6 +1390,7 @@
       saveState();
       renderShiftTable();
       renderCalendar();
+      renderPreviewCalendar();
     });
 
     // Stats
@@ -1207,7 +1491,7 @@
 
     document.getElementById('resetAllBtn').addEventListener('click', () => {
       if (!confirm(t().resetConfirm)) return;
-      ['shift_helper_abcd_v3', 'shift_helper_abcd_v2', 'shift_helper_abcd_v1'].forEach(k => localStorage.removeItem(k));
+      ['shift_helper_abcd_v4', 'shift_helper_abcd_v3', 'shift_helper_abcd_v2', 'shift_helper_abcd_v1'].forEach(k => localStorage.removeItem(k));
       location.reload();
     });
 
