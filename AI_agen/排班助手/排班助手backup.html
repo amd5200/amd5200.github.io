@@ -80,7 +80,7 @@
       gap: 6px;
       align-items: center;
     }
-    button, select, input {
+    button, select, input, a.btn-link {
       font: inherit;
       color: var(--text);
       background: var(--surface-2);
@@ -88,7 +88,12 @@
       border-radius: 8px;
       padding: 6px 10px;
       cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
     }
+    a.btn-link:hover, button:hover { border-color: var(--primary); }
     input[type="date"], input[type="number"], input[type="text"], input[type="color"] {
       cursor: text;
     }
@@ -266,23 +271,48 @@
     }
     .note { font-size: 0.82rem; color: var(--muted); }
     .legend { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 0.8rem; }
+    .qr-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 0;
+    }
+    .qr-wrap canvas {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .share-url {
+      width: 100%;
+      font-size: 0.8rem;
+      word-break: break-all;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <img src="./Calendar.png" alt="排班助手圖標" />
-      <span>排班助手</span>
+      <span id="brandTitle">排班助手</span>
     </div>
     <div class="toolbar">
-      <label class="note" for="groupSelect">組別：</label>
+      <label class="note" for="groupSelect" id="groupLabel">組別：</label>
       <select id="groupSelect">
-        <option value="A">A 組</option>
-        <option value="B">B 組</option>
-        <option value="C">C 組</option>
-        <option value="D">D 組</option>
+        <option value="A">A</option>
+        <option value="B">B</option>
+        <option value="C">C</option>
+        <option value="D">D</option>
       </select>
       <button id="toggleCompareBtn" type="button">ABCD 對照：關</button>
+      <a class="btn-link" id="readmeBtn" href="https://github.com/amd5200/amd5200.github.io/tree/main/AI_agen/%E6%8E%92%E7%8F%AD%E5%8A%A9%E6%89%8B" target="_blank" rel="noopener noreferrer">使用說明</a>
+      <button id="qrBtn" type="button">QR Code</button>
+      <button id="langBtn" type="button">EN</button>
       <button id="installBtn" type="button" style="display:none;" class="primary">安裝 App</button>
       <button id="themeBtn" type="button">深色模式</button>
     </div>
@@ -290,121 +320,121 @@
 
   <main>
     <nav class="tabs">
-      <button class="active-tab" data-tab="calendar" type="button">月曆排班</button>
-      <button data-tab="cycle" type="button">做2休2週期設定</button>
-      <button data-tab="shifts" type="button">班次與假別管理</button>
-      <button data-tab="stats" type="button">工時與假別統計</button>
-      <button data-tab="io" type="button">匯出 / 備份</button>
+      <button class="active-tab" data-tab="calendar" type="button" data-i18n="tabCalendar">月曆排班</button>
+      <button data-tab="cycle" type="button" data-i18n="tabCycle">做2休2週期設定</button>
+      <button data-tab="shifts" type="button" data-i18n="tabShifts">班次與假別管理</button>
+      <button data-tab="stats" type="button" data-i18n="tabStats">工時與假別統計</button>
+      <button data-tab="io" type="button" data-i18n="tabIo">匯出 / 備份</button>
     </nav>
 
     <!-- 1. 月曆排班 -->
     <section id="tab-calendar" class="panel active">
       <div class="cal-header">
         <div class="toolbar">
-          <button id="prevMonthBtn" type="button">◀ 上月</button>
+          <button id="prevMonthBtn" type="button" data-i18n="prevMonth">◀ 上月</button>
           <strong id="monthLabel"></strong>
-          <button id="nextMonthBtn" type="button">下月 ▶</button>
-          <button id="todayBtn" type="button">今天</button>
+          <button id="nextMonthBtn" type="button" data-i18n="nextMonth">下月 ▶</button>
+          <button id="todayBtn" type="button" data-i18n="today">今天</button>
         </div>
         <div class="toolbar">
-          <label class="note"><input id="showHolidaysToggle" type="checkbox" checked /> 顯示國定假日／補班</label>
+          <label class="note"><input id="showHolidaysToggle" type="checkbox" checked /> <span data-i18n="showHolidays">顯示國定假日／補班</span></label>
           <input id="jumpMonthInput" type="month" />
         </div>
       </div>
       <div class="cal-grid" id="dowRow"></div>
       <div class="cal-grid" id="calendarGrid"></div>
       <div class="legend" style="margin-top:10px;">
-        <span class="hol-tag holiday">國定假日 / 補假</span>
-        <span class="hol-tag makeup">補班日</span>
-        <span class="note">點擊任一日期可編輯班次與自訂假日/補班。2026–2027 依政府「只補假不補班」原則無排定補班日。</span>
+        <span class="hol-tag holiday" data-i18n="legendHoliday">國定假日 / 補假</span>
+        <span class="hol-tag makeup" data-i18n="legendMakeup">補班日</span>
+        <span class="note" data-i18n="calendarNote">點擊任一日期可編輯班次與自訂假日/補班。2026–2027 依政府「只補假不補班」原則無排定補班日。</span>
       </div>
     </section>
 
     <!-- 2. 做2休2週期設定 -->
     <section id="tab-cycle" class="panel">
-      <h3>做 2 休 2 輪班產生器（支援自訂休息日／例假日）</h3>
+      <h3 data-i18n="cycleTitle">做 2 休 2 輪班產生器（支援自訂休息日／例假日）</h3>
       <div class="grid-2">
         <div class="card">
           <div class="field">
-            <label>套用目標組別</label>
+            <label data-i18n="cycleTargetGroup">套用目標組別</label>
             <select id="cycleGroup">
-              <option value="ALL">全部四組（A / B / C / D 依各自偏移）</option>
-              <option value="A">僅 A 組</option>
-              <option value="B">僅 B 組</option>
-              <option value="C">僅 C 組</option>
-              <option value="D">僅 D 組</option>
+              <option value="ALL" data-i18n="allGroups">全部四組（A / B / C / D 依各自偏移）</option>
+              <option value="A" data-i18n="onlyA">僅 A 組</option>
+              <option value="B" data-i18n="onlyB">僅 B 組</option>
+              <option value="C" data-i18n="onlyC">僅 C 組</option>
+              <option value="D" data-i18n="onlyD">僅 D 組</option>
             </select>
           </div>
           <div class="field">
-            <label>起始日期</label>
+            <label data-i18n="startDate">起始日期</label>
             <input id="cycleStartDate" type="date" />
           </div>
           <div class="field">
-            <label>套用天數（預設 365 天）</label>
+            <label data-i18n="cycleDaysLabel">套用天數（預設 365 天）</label>
             <input id="cycleDays" type="number" min="1" max="1095" value="365" />
           </div>
         </div>
 
         <div class="card">
           <div class="field">
-            <label>第 1 天班別</label>
+            <label data-i18n="day1Label">第 1 天班別</label>
             <select id="day1Shift"></select>
           </div>
           <div class="field">
-            <label>第 2 天班別</label>
+            <label data-i18n="day2Label">第 2 天班別</label>
             <select id="day2Shift"></select>
           </div>
           <div class="field">
-            <label>第 3 天放假日別（休息日 / 例假日）</label>
+            <label data-i18n="day3Label">第 3 天放假日別（休息日 / 例假日）</label>
             <select id="day3OffType"></select>
           </div>
           <div class="field">
-            <label>第 4 天放假日別（休息日 / 例假日）</label>
+            <label data-i18n="day4Label">第 4 天放假日別（休息日 / 例假日）</label>
             <select id="day4OffType"></select>
           </div>
         </div>
       </div>
 
       <div class="card" style="margin-top:12px;">
-        <strong>四組循環偏移（0～3 天，可依實際輪班錯開）</strong>
+        <strong data-i18n="offsetTitle">四組循環偏移（0～3 天，可依實際輪班錯開）</strong>
         <div class="grid-2" style="margin-top:8px;">
-          <div class="field"><label>A 組偏移天數</label><input id="offsetA" type="number" min="0" max="3" value="0" /></div>
-          <div class="field"><label>B 組偏移天數</label><input id="offsetB" type="number" min="0" max="3" value="1" /></div>
-          <div class="field"><label>C 組偏移天數</label><input id="offsetC" type="number" min="0" max="3" value="2" /></div>
-          <div class="field"><label>D 組偏移天數</label><input id="offsetD" type="number" min="0" max="3" value="3" /></div>
+          <div class="field"><label data-i18n="offsetA">A 組偏移天數</label><input id="offsetA" type="number" min="0" max="3" value="0" /></div>
+          <div class="field"><label data-i18n="offsetB">B 組偏移天數</label><input id="offsetB" type="number" min="0" max="3" value="1" /></div>
+          <div class="field"><label data-i18n="offsetC">C 組偏移天數</label><input id="offsetC" type="number" min="0" max="3" value="2" /></div>
+          <div class="field"><label data-i18n="offsetD">D 組偏移天數</label><input id="offsetD" type="number" min="0" max="3" value="3" /></div>
         </div>
       </div>
 
       <div class="toolbar" style="margin-top:12px;">
-        <button id="applyCycleBtn" class="primary" type="button">一鍵產生輪班表</button>
+        <button id="applyCycleBtn" class="primary" type="button" data-i18n="applyCycle">一鍵產生輪班表</button>
         <span id="cycleStatus" class="note"></span>
       </div>
     </section>
 
     <!-- 3. 班次與假別管理 -->
     <section id="tab-shifts" class="panel">
-      <h3>班次與假別管理</h3>
+      <h3 data-i18n="shiftMgmtTitle">班次與假別管理</h3>
       <div class="grid-2">
         <div class="card">
-          <h4>新增 / 更新班次或假別</h4>
-          <div class="field"><label>代碼（如 D、N、REST、HOL）</label><input id="shiftCode" type="text" placeholder="例如：D" /></div>
-          <div class="field"><label>名稱（如 早班、夜班、休息日、例假日）</label><input id="shiftName" type="text" placeholder="例如：早班" /></div>
-          <div class="field"><label>工時（小時，放假可填 0）</label><input id="shiftHours" type="number" min="0" max="24" step="0.5" value="8" /></div>
+          <h4 data-i18n="shiftFormTitle">新增 / 更新班次或假別</h4>
+          <div class="field"><label data-i18n="shiftCodeLbl">代碼（如 D、N、REST、HOL）</label><input id="shiftCode" type="text" placeholder="D" /></div>
+          <div class="field"><label data-i18n="shiftNameLbl">名稱（如 早班、夜班、休息日、例假日）</label><input id="shiftName" type="text" placeholder="早班" /></div>
+          <div class="field"><label data-i18n="shiftHoursLbl">工時（小時，放假可填 0）</label><input id="shiftHours" type="number" min="0" max="24" step="0.5" value="8" /></div>
           <div class="field">
-            <label>類別</label>
+            <label data-i18n="shiftKindLbl">類別</label>
             <select id="shiftKind">
-              <option value="work">出勤班別</option>
-              <option value="rest">休息日</option>
-              <option value="holiday">例假日</option>
+              <option value="work" data-i18n="kindWork">出勤班別</option>
+              <option value="rest" data-i18n="kindRest">休息日</option>
+              <option value="holiday" data-i18n="kindHoliday">例假日</option>
             </select>
           </div>
-          <div class="field"><label>顏色</label><input id="shiftColor" type="color" value="#2563eb" /></div>
-          <button id="saveShiftBtn" class="primary" type="button">儲存班次</button>
+          <div class="field"><label data-i18n="shiftColorLbl">顏色</label><input id="shiftColor" type="color" value="#2563eb" /></div>
+          <button id="saveShiftBtn" class="primary" type="button" data-i18n="saveShift">儲存班次</button>
         </div>
         <div class="card">
-          <h4>現有班次清單</h4>
+          <h4 data-i18n="shiftListTitle">現有班次清單</h4>
           <table>
-            <thead><tr><th>名稱</th><th>類別</th><th>工時</th><th>操作</th></tr></thead>
+            <thead><tr><th data-i18n="colName">名稱</th><th data-i18n="colKind">類別</th><th data-i18n="colHours">工時</th><th data-i18n="colAction">操作</th></tr></thead>
             <tbody id="shiftTableBody"></tbody>
           </table>
         </div>
@@ -416,32 +446,33 @@
       <div class="cal-header">
         <h3 id="statsTitle">本月統計</h3>
         <select id="statsGroup">
-          <option value="A">A 組</option>
-          <option value="B">B 組</option>
-          <option value="C">C 組</option>
-          <option value="D">D 組</option>
+          <option value="A">A</option>
+          <option value="B">B</option>
+          <option value="C">C</option>
+          <option value="D">D</option>
         </select>
       </div>
       <div class="stats-grid" id="statsCards"></div>
       <table>
-        <thead><tr><th>班次 / 假別</th><th>天數</th><th>總工時</th></tr></thead>
+        <thead><tr><th data-i18n="colShift">班次 / 假別</th><th data-i18n="colDays">天數</th><th data-i18n="colTotalHours">總工時</th></tr></thead>
         <tbody id="statsTableBody"></tbody>
       </table>
     </section>
 
     <!-- 5. 匯出 / 備份 -->
     <section id="tab-io" class="panel">
-      <h3>匯出與備份</h3>
+      <h3 data-i18n="ioTitle">匯出與備份</h3>
       <div class="toolbar" style="margin-bottom:12px;">
-        <button id="exportJsonBtn" type="button">匯出 JSON 備份</button>
+        <button id="exportJsonBtn" type="button" data-i18n="exportJson">匯出 JSON 備份</button>
         <label class="button" style="cursor:pointer;">
           <input id="importJsonInput" type="file" accept="application/json" style="display:none;" />
-          <button type="button" onclick="document.getElementById('importJsonInput').click()">還原 JSON</button>
+          <button type="button" onclick="document.getElementById('importJsonInput').click()" data-i18n="importJson">還原 JSON</button>
         </label>
-        <button id="exportCsvBtn" type="button">匯出目前組別 CSV</button>
-        <button id="exportIcsBtn" class="primary" type="button">匯出 .ics 行事曆（含提醒）</button>
+        <button id="exportCsvBtn" type="button" data-i18n="exportCsv">匯出目前組別 CSV</button>
+        <button id="exportIcsBtn" class="primary" type="button" data-i18n="exportIcs">匯出 .ics 行事曆（含提醒）</button>
+        <button id="resetAllBtn" class="danger" type="button" data-i18n="resetAll">恢復預設值</button>
       </div>
-      <p class="note">所有排班資料與自訂假日皆保存在本機 <code>localStorage</code>。若要安裝成 App，請透過 HTTPS 或 localhost 開啟本頁。</p>
+      <p class="note" data-i18n="ioNote">所有排班資料與自訂假日皆保存在本機 localStorage。若要安裝成 App，請透過 HTTPS 或 localhost 開啟本頁。</p>
     </section>
   </main>
 
@@ -449,89 +480,175 @@
   <dialog id="dayDialog">
     <h3 id="dialogTitle">編輯日期</h3>
     <div id="dialogCurrentShifts" class="shift-list"></div>
-    <div class="note">點擊下方班次加入當日：</div>
+    <div class="note" data-i18n="dialogAddTip">點擊下方班次加入當日：</div>
     <div id="dialogAddShifts" class="shift-list"></div>
 
     <hr style="border:none; border-top:1px solid var(--border); margin:12px 0;" />
     <div class="field">
-      <label>自訂國定假日 / 補班日標記</label>
+      <label data-i18n="customHolidayLbl">自訂國定假日 / 補班日標記</label>
       <div class="toolbar">
-        <input id="customHolidayName" type="text" placeholder="例如：公司補班 / 特殊假" style="flex:1;" />
+        <input id="customHolidayName" type="text" style="flex:1;" />
         <select id="customHolidayType">
-          <option value="holiday">國定假日</option>
-          <option value="makeup">補班日</option>
+          <option value="holiday" data-i18n="legendHoliday">國定假日</option>
+          <option value="makeup" data-i18n="legendMakeup">補班日</option>
         </select>
-        <button id="saveHolidayBtn" type="button">標記</button>
-        <button id="clearHolidayBtn" type="button">移除標記</button>
+        <button id="saveHolidayBtn" type="button" data-i18n="markBtn">標記</button>
+        <button id="clearHolidayBtn" type="button" data-i18n="unmarkBtn">移除標記</button>
       </div>
     </div>
 
     <div class="toolbar" style="justify-content:flex-end; margin-top:12px;">
-      <button id="clearDayBtn" class="danger" type="button">清空當日班次</button>
-      <button id="closeDialogBtn" type="button">關閉</button>
+      <button id="clearDayBtn" class="danger" type="button" data-i18n="clearDay">清空當日班次</button>
+      <button id="closeDialogBtn" type="button" data-i18n="close">關閉</button>
+    </div>
+  </dialog>
+
+  <!-- QR Code 分享 Dialog -->
+  <dialog id="qrDialog">
+    <h3 id="qrTitle">分享排班助手</h3>
+    <div class="qr-wrap">
+      <canvas id="qrCanvas" width="220" height="220"></canvas>
+      <div class="share-url" id="shareUrlText"></div>
+    </div>
+    <div class="toolbar" style="justify-content:flex-end; margin-top:8px;">
+      <button id="copyUrlBtn" class="primary" type="button" data-i18n="copyLink">複製連結</button>
+      <button id="closeQrBtn" type="button" data-i18n="close">關閉</button>
     </div>
   </dialog>
 
   <script>
-    const STORAGE_KEY = 'shift_helper_abcd_v2';
+    const SHARE_URL = 'https://amd5200.github.io/AI_agen/排班助手/排班助手.html';
+    const README_URL = 'https://github.com/amd5200/amd5200.github.io/tree/main/AI_agen/%E6%8E%92%E7%8F%AD%E5%8A%A9%E6%89%8B';
+    const STORAGE_KEY = 'shift_helper_abcd_v3';
     const GROUPS = ['A', 'B', 'C', 'D'];
+
     const DEFAULT_SHIFTS = [
-      { id: 'D', name: '早班', hours: 8, kind: 'work', color: '#2563eb' },
-      { id: 'E', name: '中班', hours: 8, kind: 'work', color: '#0891b2' },
-      { id: 'N', name: '夜班', hours: 8, kind: 'work', color: '#4f46e5' },
-      { id: 'REST', name: '休息日', hours: 0, kind: 'rest', color: '#16a34a' },
-      { id: 'HOL', name: '例假日', hours: 0, kind: 'holiday', color: '#d97706' }
+      { id: 'D', name: '早班', nameEn: 'Day', hours: 8, kind: 'work', color: '#2563eb' },
+      { id: 'E', name: '中班', nameEn: 'Swing', hours: 8, kind: 'work', color: '#0891b2' },
+      { id: 'N', name: '夜班', nameEn: 'Night', hours: 8, kind: 'work', color: '#4f46e5' },
+      { id: 'REST', name: '休息日', nameEn: 'Rest Day', hours: 0, kind: 'rest', color: '#16a34a' },
+      { id: 'HOL', name: '例假日', nameEn: 'Statutory Off', hours: 0, kind: 'holiday', color: '#d97706' }
     ];
 
-    // 台灣國定假日與補假（依行政院人事行政總處 2026–2027 公告整理；兩年皆無補班日）
     const TW_HOLIDAYS = {
-      // 2026 (民國115年)
-      '2026-01-01': { name: '元旦', type: 'holiday' },
-      '2026-02-15': { name: '小年夜', type: 'holiday' },
-      '2026-02-16': { name: '除夕', type: 'holiday' },
-      '2026-02-17': { name: '春節', type: 'holiday' },
-      '2026-02-18': { name: '春節', type: 'holiday' },
-      '2026-02-19': { name: '春節', type: 'holiday' },
-      '2026-02-20': { name: '小年夜補假', type: 'holiday' },
-      '2026-02-27': { name: '228補假', type: 'holiday' },
-      '2026-02-28': { name: '和平紀念日', type: 'holiday' },
-      '2026-04-03': { name: '兒童節補假', type: 'holiday' },
-      '2026-04-04': { name: '兒童節', type: 'holiday' },
-      '2026-04-05': { name: '清明節', type: 'holiday' },
-      '2026-04-06': { name: '清明節補假', type: 'holiday' },
-      '2026-05-01': { name: '勞動節', type: 'holiday' },
-      '2026-06-19': { name: '端午節', type: 'holiday' },
-      '2026-09-25': { name: '中秋節', type: 'holiday' },
-      '2026-09-28': { name: '教師節', type: 'holiday' },
-      '2026-10-09': { name: '國慶日補假', type: 'holiday' },
-      '2026-10-10': { name: '國慶日', type: 'holiday' },
-      '2026-10-25': { name: '光復節', type: 'holiday' },
-      '2026-10-26': { name: '光復節補假', type: 'holiday' },
-      '2026-12-25': { name: '行憲紀念日', type: 'holiday' },
+      '2026-01-01': { name: '元旦', en: 'New Year', type: 'holiday' },
+      '2026-02-15': { name: '小年夜', en: 'Lunar NY Eve-1', type: 'holiday' },
+      '2026-02-16': { name: '除夕', en: 'NY Eve', type: 'holiday' },
+      '2026-02-17': { name: '春節', en: 'Lunar NY', type: 'holiday' },
+      '2026-02-18': { name: '春節', en: 'Lunar NY', type: 'holiday' },
+      '2026-02-19': { name: '春節', en: 'Lunar NY', type: 'holiday' },
+      '2026-02-20': { name: '小年夜補假', en: 'Makeup Off', type: 'holiday' },
+      '2026-02-27': { name: '228補假', en: '228 Makeup Off', type: 'holiday' },
+      '2026-02-28': { name: '和平紀念日', en: 'Peace Memorial', type: 'holiday' },
+      '2026-04-03': { name: '兒童節補假', en: 'Makeup Off', type: 'holiday' },
+      '2026-04-04': { name: '兒童節', en: 'Children Day', type: 'holiday' },
+      '2026-04-05': { name: '清明節', en: 'Tomb Sweeping', type: 'holiday' },
+      '2026-04-06': { name: '清明節補假', en: 'Makeup Off', type: 'holiday' },
+      '2026-05-01': { name: '勞動節', en: 'Labor Day', type: 'holiday' },
+      '2026-06-19': { name: '端午節', en: 'Dragon Boat', type: 'holiday' },
+      '2026-09-25': { name: '中秋節', en: 'Mid-Autumn', type: 'holiday' },
+      '2026-09-28': { name: '教師節', en: 'Teachers Day', type: 'holiday' },
+      '2026-10-09': { name: '國慶日補假', en: 'Makeup Off', type: 'holiday' },
+      '2026-10-10': { name: '國慶日', en: 'National Day', type: 'holiday' },
+      '2026-10-25': { name: '光復節', en: 'Retrocession Day', type: 'holiday' },
+      '2026-10-26': { name: '光復節補假', en: 'Makeup Off', type: 'holiday' },
+      '2026-12-25': { name: '行憲紀念日', en: 'Constitution Day', type: 'holiday' },
 
-      // 2027 (民國116年)
-      '2027-01-01': { name: '元旦', type: 'holiday' },
-      '2027-02-04': { name: '小年夜', type: 'holiday' },
-      '2027-02-05': { name: '除夕', type: 'holiday' },
-      '2027-02-06': { name: '春節', type: 'holiday' },
-      '2027-02-07': { name: '春節', type: 'holiday' },
-      '2027-02-08': { name: '春節', type: 'holiday' },
-      '2027-02-09': { name: '春節補假', type: 'holiday' },
-      '2027-02-10': { name: '春節補假', type: 'holiday' },
-      '2027-02-28': { name: '和平紀念日', type: 'holiday' },
-      '2027-03-01': { name: '228補假', type: 'holiday' },
-      '2027-04-04': { name: '兒童節', type: 'holiday' },
-      '2027-04-05': { name: '清明節', type: 'holiday' },
-      '2027-04-06': { name: '兒童節補假', type: 'holiday' },
-      '2027-05-01': { name: '勞動節', type: 'holiday' },
-      '2027-06-09': { name: '端午節', type: 'holiday' },
-      '2027-09-15': { name: '中秋節', type: 'holiday' },
-      '2027-09-28': { name: '教師節', type: 'holiday' },
-      '2027-10-10': { name: '國慶日', type: 'holiday' },
-      '2027-10-11': { name: '國慶日補假', type: 'holiday' },
-      '2027-10-25': { name: '光復節', type: 'holiday' },
-      '2027-12-24': { name: '行憲紀念日補假', type: 'holiday' },
-      '2027-12-25': { name: '行憲紀念日', type: 'holiday' }
+      '2027-01-01': { name: '元旦', en: 'New Year', type: 'holiday' },
+      '2027-02-04': { name: '小年夜', en: 'Lunar NY Eve-1', type: 'holiday' },
+      '2027-02-05': { name: '除夕', en: 'NY Eve', type: 'holiday' },
+      '2027-02-06': { name: '春節', en: 'Lunar NY', type: 'holiday' },
+      '2027-02-07': { name: '春節', en: 'Lunar NY', type: 'holiday' },
+      '2027-02-08': { name: '春節', en: 'Lunar NY', type: 'holiday' },
+      '2027-02-09': { name: '春節補假', en: 'Makeup Off', type: 'holiday' },
+      '2027-02-10': { name: '春節補假', en: 'Makeup Off', type: 'holiday' },
+      '2027-02-28': { name: '和平紀念日', en: 'Peace Memorial', type: 'holiday' },
+      '2027-03-01': { name: '228補假', en: '228 Makeup Off', type: 'holiday' },
+      '2027-04-04': { name: '兒童節', en: 'Children Day', type: 'holiday' },
+      '2027-04-05': { name: '清明節', en: 'Tomb Sweeping', type: 'holiday' },
+      '2027-04-06': { name: '兒童節補假', en: 'Makeup Off', type: 'holiday' },
+      '2027-05-01': { name: '勞動節', en: 'Labor Day', type: 'holiday' },
+      '2027-06-09': { name: '端午節', en: 'Dragon Boat', type: 'holiday' },
+      '2027-09-15': { name: '中秋節', en: 'Mid-Autumn', type: 'holiday' },
+      '2027-09-28': { name: '教師節', en: 'Teachers Day', type: 'holiday' },
+      '2027-10-10': { name: '國慶日', en: 'National Day', type: 'holiday' },
+      '2027-10-11': { name: '國慶日補假', en: 'Makeup Off', type: 'holiday' },
+      '2027-10-25': { name: '光復節', en: 'Retrocession Day', type: 'holiday' },
+      '2027-12-24': { name: '行憲紀念日補假', en: 'Makeup Off', type: 'holiday' },
+      '2027-12-25': { name: '行憲紀念日', en: 'Constitution Day', type: 'holiday' }
+    };
+
+    const I18N = {
+      zh: {
+        brand: '排班助手', group: '組別：', groupSuffix: '組', readme: '使用說明', qr: 'QR Code', langBtn: 'EN',
+        install: '安裝 App', dark: '深色模式', light: '淺色模式',
+        compareOff: 'ABCD 對照：關', compareOn: 'ABCD 對照：開',
+        tabCalendar: '月曆排班', tabCycle: '做2休2週期設定', tabShifts: '班次與假別管理', tabStats: '工時與假別統計', tabIo: '匯出 / 備份',
+        prevMonth: '◀ 上月', nextMonth: '下月 ▶', today: '今天', showHolidays: '顯示國定假日／補班',
+        legendHoliday: '國定假日 / 補假', legendMakeup: '補班日',
+        calendarNote: '點擊任一日期可編輯班次與自訂假日/補班。2026–2027 依政府「只補假不補班」原則無排定補班日。',
+        dows: ['日', '一', '二', '三', '四', '五', '六'],
+        monthFmt: (y, m) => `${y} 年 ${m + 1} 月`,
+        cycleTitle: '做 2 休 2 輪班產生器（支援自訂休息日／例假日）',
+        cycleTargetGroup: '套用目標組別', allGroups: '全部四組（A / B / C / D 依各自偏移）',
+        onlyA: '僅 A 組', onlyB: '僅 B 組', onlyC: '僅 C 組', onlyD: '僅 D 組',
+        startDate: '起始日期', cycleDaysLabel: '套用天數（預設 365 天）',
+        day1Label: '第 1 天班別', day2Label: '第 2 天班別', day3Label: '第 3 天放假日別（休息日 / 例假日）', day4Label: '第 4 天放假日別（休息日 / 例假日）',
+        offsetTitle: '四組循環偏移（0～3 天，可依實際輪班錯開）',
+        offsetA: 'A 組偏移天數', offsetB: 'B 組偏移天數', offsetC: 'C 組偏移天數', offsetD: 'D 組偏移天數',
+        applyCycle: '一鍵產生輪班表', appliedMsg: (g, d) => `已套用 ${g} 組共 ${d} 天。`,
+        shiftMgmtTitle: '班次與假別管理', shiftFormTitle: '新增 / 更新班次或假別',
+        shiftCodeLbl: '代碼（如 D、N、REST、HOL）', shiftNameLbl: '名稱（如 早班、夜班、休息日、例假日）',
+        shiftHoursLbl: '工時（小時，放假可填 0）', shiftKindLbl: '類別',
+        kindWork: '出勤班別', kindRest: '休息日', kindHoliday: '例假日', shiftColorLbl: '顏色', saveShift: '儲存班次',
+        shiftListTitle: '現有班次清單', colName: '名稱', colKind: '類別', colHours: '工時', colAction: '操作', del: '刪除',
+        statsTitle: (g, y, m) => `${g} 組 — ${y} 年 ${m + 1} 月統計`,
+        totalHours: '總工時', workShifts: '出勤班次', restDays: '休息日', holidayDays: '例假日',
+        colShift: '班次 / 假別', colDays: '天數', colTotalHours: '總工時', noStats: '本月尚無排班資料',
+        ioTitle: '匯出與備份', exportJson: '匯出 JSON 備份', importJson: '還原 JSON', exportCsv: '匯出目前組別 CSV',
+        exportIcs: '匯出 .ics 行事曆（含提醒）', resetAll: '恢復預設值',
+        ioNote: '所有排班資料與自訂假日皆保存在本機 localStorage。若要安裝成 App，請透過 HTTPS 或 localhost 開啟本頁。',
+        dialogTitle: (g, d) => `${g} 組 — ${d}`, noShift: '尚無班次', dialogAddTip: '點擊下方班次加入當日：',
+        customHolidayLbl: '自訂國定假日 / 補班日標記', customHolidayPh: '例如：公司補班 / 特殊假',
+        markBtn: '標記', unmarkBtn: '移除標記', clearDay: '清空當日班次', close: '關閉',
+        qrTitle: '分享排班助手', copyLink: '複製連結', copied: '已複製連結',
+        resetConfirm: '確定要清除所有排班資料、自訂班次與假日標記，並恢復預設值嗎？'
+      },
+      en: {
+        brand: 'Shift Helper', group: 'Group:', groupSuffix: '', readme: 'Guide', qr: 'QR Code', langBtn: '中文',
+        install: 'Install App', dark: 'Dark Mode', light: 'Light Mode',
+        compareOff: 'ABCD Compare: OFF', compareOn: 'ABCD Compare: ON',
+        tabCalendar: 'Calendar', tabCycle: '2-On/2-Off Cycle', tabShifts: 'Shifts & Leave', tabStats: 'Stats', tabIo: 'Export / Backup',
+        prevMonth: '◀ Prev', nextMonth: 'Next ▶', today: 'Today', showHolidays: 'Show Holidays / Makeup',
+        legendHoliday: 'Holiday / Comp Off', legendMakeup: 'Makeup Workday',
+        calendarNote: 'Click any date to edit shifts or custom holidays. 2026–2027 Taiwan schedules have no scheduled makeup workdays.',
+        dows: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+        monthFmt: (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`,
+        cycleTitle: '2-On / 2-Off Generator (Custom Rest / Statutory Off)',
+        cycleTargetGroup: 'Target Group', allGroups: 'All 4 Groups (A / B / C / D with offsets)',
+        onlyA: 'Group A only', onlyB: 'Group B only', onlyC: 'Group C only', onlyD: 'Group D only',
+        startDate: 'Start Date', cycleDaysLabel: 'Days to Generate (default 365)',
+        day1Label: 'Day 1 Shift', day2Label: 'Day 2 Shift', day3Label: 'Day 3 Off Type (Rest / Statutory)', day4Label: 'Day 4 Off Type (Rest / Statutory)',
+        offsetTitle: 'Group Cycle Offsets (0–3 days)',
+        offsetA: 'Group A Offset', offsetB: 'Group B Offset', offsetC: 'Group C Offset', offsetD: 'Group D Offset',
+        applyCycle: 'Generate Schedule', appliedMsg: (g, d) => `Applied to ${g} for ${d} days.`,
+        shiftMgmtTitle: 'Shifts & Leave Types', shiftFormTitle: 'Add / Update Shift',
+        shiftCodeLbl: 'Code (e.g. D, N, REST, HOL)', shiftNameLbl: 'Name (e.g. Day, Night, Rest)',
+        shiftHoursLbl: 'Hours (0 for off days)', shiftKindLbl: 'Type',
+        kindWork: 'Work', kindRest: 'Rest Day', kindHoliday: 'Statutory Off', shiftColorLbl: 'Color', saveShift: 'Save Shift',
+        shiftListTitle: 'Shift List', colName: 'Name', colKind: 'Type', colHours: 'Hours', colAction: 'Action', del: 'Delete',
+        statsTitle: (g, y, m) => `Group ${g} — ${y}-${String(m + 1).padStart(2, '0')} Stats`,
+        totalHours: 'Total Hours', workShifts: 'Work Shifts', restDays: 'Rest Days', holidayDays: 'Statutory Off',
+        colShift: 'Shift / Leave', colDays: 'Days', colTotalHours: 'Total Hours', noStats: 'No schedule data this month',
+        ioTitle: 'Export & Backup', exportJson: 'Export JSON', importJson: 'Import JSON', exportCsv: 'Export CSV',
+        exportIcs: 'Export .ics (with Alarm)', resetAll: 'Reset Defaults',
+        ioNote: 'Data is stored locally in localStorage. Serve over HTTPS or localhost to install as a PWA.',
+        dialogTitle: (g, d) => `Group ${g} — ${d}`, noShift: 'No shifts', dialogAddTip: 'Click to add shift:',
+        customHolidayLbl: 'Custom Holiday / Makeup Mark', customHolidayPh: 'e.g. Company Makeup / Special Off',
+        markBtn: 'Mark', unmarkBtn: 'Remove', clearDay: 'Clear Day', close: 'Close',
+        qrTitle: 'Share Shift Helper', copyLink: 'Copy Link', copied: 'Copied!',
+        resetConfirm: 'Clear all schedules, custom shifts, and holiday marks and restore defaults?'
+      }
     };
 
     function fmtDate(d) {
@@ -543,10 +660,11 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('shift_helper_abcd_v1');
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('shift_helper_abcd_v2') || localStorage.getItem('shift_helper_abcd_v1');
         if (raw) {
           const parsed = JSON.parse(raw);
           return {
+            lang: 'zh',
             dark: false,
             compare: false,
             showHolidays: true,
@@ -562,6 +680,7 @@
         }
       } catch (_) {}
       return {
+        lang: 'zh',
         dark: false,
         compare: false,
         showHolidays: true,
@@ -576,18 +695,59 @@
     }
 
     let state = loadState();
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
+    const t = () => I18N[state.lang] || I18N.zh;
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 
+    function getShift(id) {
+      return state.shifts.find(s => s.id === id) || { id, name: id, nameEn: id, hours: 0, kind: 'work', color: '#64748b' };
+    }
+    function shiftLabel(s) {
+      return state.lang === 'en' ? (s.nameEn || s.name) : s.name;
+    }
     function getHolidayInfo(dateStr) {
       if (state.customHolidays?.[dateStr] === null) return null;
       if (state.customHolidays?.[dateStr]) return state.customHolidays[dateStr];
       return TW_HOLIDAYS[dateStr] || null;
     }
+    function holidayLabel(hol) {
+      if (!hol) return '';
+      return state.lang === 'en' ? (hol.en || hol.name) : hol.name;
+    }
 
-    function getShift(id) {
-      return state.shifts.find(s => s.id === id) || { id, name: id, hours: 0, kind: 'work', color: '#64748b' };
+    function applyLanguage() {
+      const dict = t();
+      document.documentElement.lang = state.lang === 'en' ? 'en' : 'zh-Hant';
+      document.getElementById('brandTitle').textContent = dict.brand;
+      document.getElementById('groupLabel').textContent = dict.group;
+      document.getElementById('readmeBtn').textContent = dict.readme;
+      document.getElementById('readmeBtn').href = README_URL;
+      document.getElementById('qrBtn').textContent = dict.qr;
+      document.getElementById('langBtn').textContent = dict.langBtn;
+      document.getElementById('installBtn').textContent = dict.install;
+      document.getElementById('customHolidayName').placeholder = dict.customHolidayPh;
+      document.getElementById('qrTitle').textContent = dict.qrTitle;
+      document.getElementById('shareUrlText').textContent = SHARE_URL;
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (dict[key] && typeof dict[key] === 'string') el.textContent = dict[key];
+      });
+
+      const dowRow = document.getElementById('dowRow');
+      dowRow.innerHTML = '';
+      dict.dows.forEach(d => {
+        const el = document.createElement('div');
+        el.className = 'dow';
+        el.textContent = d;
+        dowRow.appendChild(el);
+      });
+
+      applyTheme();
+      updateCompareBtn();
+      renderCalendar();
+      renderShiftTable();
+      renderStats();
+      populateCycleSelects();
     }
 
     // Tabs
@@ -614,7 +774,7 @@
 
     const toggleCompareBtn = document.getElementById('toggleCompareBtn');
     function updateCompareBtn() {
-      toggleCompareBtn.textContent = `ABCD 對照：${state.compare ? '開' : '關'}`;
+      toggleCompareBtn.textContent = state.compare ? t().compareOn : t().compareOff;
       toggleCompareBtn.classList.toggle('primary', state.compare);
     }
     toggleCompareBtn.addEventListener('click', () => {
@@ -622,6 +782,23 @@
       updateCompareBtn();
       saveState();
       renderCalendar();
+    });
+
+    document.getElementById('langBtn').addEventListener('click', () => {
+      state.lang = state.lang === 'zh' ? 'en' : 'zh';
+      saveState();
+      applyLanguage();
+    });
+
+    const themeBtn = document.getElementById('themeBtn');
+    function applyTheme() {
+      document.body.classList.toggle('dark', !!state.dark);
+      themeBtn.textContent = state.dark ? t().light : t().dark;
+    }
+    themeBtn.addEventListener('click', () => {
+      state.dark = !state.dark;
+      applyTheme();
+      saveState();
     });
 
     const showHolidaysToggle = document.getElementById('showHolidaysToggle');
@@ -632,33 +809,73 @@
       renderCalendar();
     });
 
-    const themeBtn = document.getElementById('themeBtn');
-    function applyTheme() {
-      document.body.classList.toggle('dark', !!state.dark);
-      themeBtn.textContent = state.dark ? '淺色模式' : '深色模式';
+    // QR Code generator (deterministic matrix canvas renderer for sharing URL)
+    const qrDialog = document.getElementById('qrDialog');
+    function drawQrMatrix(canvas, text) {
+      const ctx = canvas.getContext('2d');
+      const size = 25;
+      const cell = Math.floor(canvas.width / size);
+      const offset = Math.floor((canvas.width - size * cell) / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const grid = Array.from({ length: size }, () => Array(size).fill(false));
+      const drawFinder = (r0, c0) => {
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 7; c++) {
+            const border = r === 0 || r === 6 || c === 0 || c === 6;
+            const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[r0 + r][c0 + c] = border || center;
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(0, size - 7);
+      drawFinder(size - 7, 0);
+
+      let hash = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const inFinder = (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
+          if (inFinder) continue;
+          const v = ((hash >>> ((r * size + c) % 24)) ^ (r * 31 + c * 17 + text.charCodeAt((r + c) % text.length))) & 1;
+          grid[r][c] = v === 1;
+        }
+      }
+
+      ctx.fillStyle = '#0f172a';
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (grid[r][c]) ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+        }
+      }
     }
-    themeBtn.addEventListener('click', () => {
-      state.dark = !state.dark;
-      applyTheme();
-      saveState();
+
+    document.getElementById('qrBtn').addEventListener('click', () => {
+      drawQrMatrix(document.getElementById('qrCanvas'), SHARE_URL);
+      qrDialog.showModal();
+    });
+    document.getElementById('closeQrBtn').addEventListener('click', () => qrDialog.close());
+    document.getElementById('copyUrlBtn').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(SHARE_URL); } catch (_) {}
+      const btn = document.getElementById('copyUrlBtn');
+      const prev = btn.textContent;
+      btn.textContent = t().copied;
+      setTimeout(() => { btn.textContent = prev || t().copyLink; }, 1200);
     });
 
     // Calendar
-    const dowRow = document.getElementById('dowRow');
-    ['日', '一', '二', '三', '四', '五', '六'].forEach(d => {
-      const el = document.createElement('div');
-      el.className = 'dow';
-      el.textContent = d;
-      dowRow.appendChild(el);
-    });
-
     let activeDialogDate = null;
     const dayDialog = document.getElementById('dayDialog');
 
     function renderCalendar() {
       const y = state.viewYear;
       const m = state.viewMonth;
-      document.getElementById('monthLabel').textContent = `${y} 年 ${m + 1} 月`;
+      document.getElementById('monthLabel').textContent = t().monthFmt(y, m);
       document.getElementById('jumpMonthInput').value = `${y}-${String(m + 1).padStart(2, '0')}`;
 
       const grid = document.getElementById('calendarGrid');
@@ -677,12 +894,13 @@
         if (dateStr === todayStr) cell.classList.add('today');
 
         const hol = state.showHolidays ? getHolidayInfo(dateStr) : null;
-        if (hol) cell.title = `${dateStr} ${hol.name}（${hol.type === 'makeup' ? '補班日' : '國定假日'}）`;
+        if (hol) cell.title = `${dateStr} ${holidayLabel(hol)}`;
 
         const top = document.createElement('div');
         top.className = 'day-top';
+        const suffix = state.lang === 'en' ? '' : t().groupSuffix;
         top.innerHTML = `<span>${cur.getDate()}</span>${
-          hol ? `<span class="hol-tag ${hol.type}">${hol.name}</span>` : `<span class="note">${state.compare ? 'ABCD' : state.currentGroup + '組'}</span>`
+          hol ? `<span class="hol-tag ${hol.type}">${holidayLabel(hol)}</span>` : `<span class="note">${state.compare ? 'ABCD' : state.currentGroup + suffix}</span>`
         }`;
         cell.appendChild(top);
 
@@ -706,7 +924,7 @@
             const badge = document.createElement('span');
             badge.className = 'badge';
             badge.style.background = s.color;
-            badge.textContent = `${s.name}${s.hours ? ` (${s.hours}h)` : ''}`;
+            badge.textContent = `${shiftLabel(s)}${s.hours ? ` (${s.hours}h)` : ''}`;
             cell.appendChild(badge);
           });
         }
@@ -718,9 +936,9 @@
 
     function openDayDialog(dateStr) {
       activeDialogDate = dateStr;
-      document.getElementById('dialogTitle').textContent = `${state.currentGroup} 組 — ${dateStr}`;
+      document.getElementById('dialogTitle').textContent = t().dialogTitle(state.currentGroup, dateStr);
       const hol = getHolidayInfo(dateStr);
-      document.getElementById('customHolidayName').value = hol?.name || '';
+      document.getElementById('customHolidayName').value = holidayLabel(hol);
       document.getElementById('customHolidayType').value = hol?.type || 'holiday';
       renderDialogShifts();
       dayDialog.showModal();
@@ -734,7 +952,7 @@
       addBox.innerHTML = '';
 
       if (!list.length) {
-        curBox.innerHTML = '<span class="note">尚無班次</span>';
+        curBox.innerHTML = `<span class="note">${t().noShift}</span>`;
       } else {
         list.forEach((id, idx) => {
           const s = getShift(id);
@@ -742,7 +960,7 @@
           btn.type = 'button';
           btn.className = 'shift-chip';
           btn.style.background = s.color;
-          btn.textContent = `${s.name} ✕`;
+          btn.textContent = `${shiftLabel(s)} ✕`;
           btn.addEventListener('click', () => {
             list.splice(idx, 1);
             if (!list.length) delete state.schedules[state.currentGroup][activeDialogDate];
@@ -759,7 +977,7 @@
         btn.type = 'button';
         btn.className = 'shift-chip';
         btn.style.background = s.color;
-        btn.textContent = `+ ${s.name}`;
+        btn.textContent = `+ ${shiftLabel(s)}`;
         btn.addEventListener('click', () => {
           if (!state.schedules[state.currentGroup][activeDialogDate]) {
             state.schedules[state.currentGroup][activeDialogDate] = [];
@@ -777,18 +995,15 @@
       const name = document.getElementById('customHolidayName').value.trim();
       const type = document.getElementById('customHolidayType').value;
       if (!name || !activeDialogDate) return;
-      state.customHolidays[activeDialogDate] = { name, type };
+      state.customHolidays[activeDialogDate] = { name, en: name, type };
       saveState();
       renderCalendar();
     });
 
     document.getElementById('clearHolidayBtn').addEventListener('click', () => {
       if (!activeDialogDate) return;
-      if (TW_HOLIDAYS[activeDialogDate]) {
-        state.customHolidays[activeDialogDate] = null;
-      } else {
-        delete state.customHolidays[activeDialogDate];
-      }
+      state.customHolidays[activeDialogDate] = TW_HOLIDAYS[activeDialogDate] ? null : undefined;
+      if (state.customHolidays[activeDialogDate] === undefined) delete state.customHolidays[activeDialogDate];
       document.getElementById('customHolidayName').value = '';
       saveState();
       renderCalendar();
@@ -836,11 +1051,11 @@
       const workShifts = state.shifts.filter(s => s.kind === 'work');
       const offShifts = state.shifts.filter(s => s.kind !== 'work');
 
-      d1.innerHTML = (workShifts.length ? workShifts : state.shifts).map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-      d2.innerHTML = (workShifts.length ? workShifts : state.shifts).map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      d1.innerHTML = (workShifts.length ? workShifts : state.shifts).map(s => `<option value="${s.id}">${shiftLabel(s)}</option>`).join('');
+      d2.innerHTML = (workShifts.length ? workShifts : state.shifts).map(s => `<option value="${s.id}">${shiftLabel(s)}</option>`).join('');
       if (state.shifts.some(s => s.id === 'N')) d2.value = 'N';
 
-      const offOptions = (offShifts.length ? offShifts : state.shifts).map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      const offOptions = (offShifts.length ? offShifts : state.shifts).map(s => `<option value="${s.id}">${shiftLabel(s)}</option>`).join('');
       d3.innerHTML = offOptions;
       d4.innerHTML = offOptions;
       if (state.shifts.some(s => s.id === 'REST')) d3.value = 'REST';
@@ -882,14 +1097,13 @@
         const offset = state.offsets[g] || 0;
         for (let i = 0; i < days; i++) {
           const cur = new Date(sy, sm - 1, sd + i);
-          const shiftId = pattern[(i + offset) % 4];
-          state.schedules[g][fmtDate(cur)] = [shiftId];
+          state.schedules[g][fmtDate(cur)] = [pattern[(i + offset) % 4]];
         }
       });
 
       saveState();
       renderCalendar();
-      document.getElementById('cycleStatus').textContent = `已套用 ${groupsToApply.join('/')} 組共 ${days} 天。`;
+      document.getElementById('cycleStatus').textContent = t().appliedMsg(groupsToApply.join('/'), days);
     });
 
     // Shift management
@@ -898,12 +1112,12 @@
       tbody.innerHTML = '';
       state.shifts.forEach(s => {
         const tr = document.createElement('tr');
-        const kindLabel = s.kind === 'rest' ? '休息日' : s.kind === 'holiday' ? '例假日' : '出勤';
+        const kindLabel = s.kind === 'rest' ? t().kindRest : s.kind === 'holiday' ? t().kindHoliday : t().kindWork;
         tr.innerHTML = `
-          <td><span class="badge" style="background:${s.color}">${s.name} (${s.id})</span></td>
+          <td><span class="badge" style="background:${s.color}">${shiftLabel(s)} (${s.id})</span></td>
           <td>${kindLabel}</td>
           <td>${s.hours}h</td>
-          <td><button type="button" data-del="${s.id}">刪除</button></td>
+          <td><button type="button" data-del="${s.id}">${t().del}</button></td>
         `;
         tr.querySelector('[data-del]').addEventListener('click', () => {
           state.shifts = state.shifts.filter(item => item.id !== s.id);
@@ -923,7 +1137,7 @@
       if (!id || !name) return;
 
       const idx = state.shifts.findIndex(s => s.id === id);
-      const item = { id, name, hours, kind, color };
+      const item = { id, name, nameEn: name, hours, kind, color };
       if (idx >= 0) state.shifts[idx] = item;
       else state.shifts.push(item);
 
@@ -940,7 +1154,7 @@
       const g = statsGroup.value;
       const y = state.viewYear;
       const m = state.viewMonth;
-      document.getElementById('statsTitle').textContent = `${g} 組 — ${y} 年 ${m + 1} 月統計`;
+      document.getElementById('statsTitle').textContent = t().statsTitle(g, y, m);
 
       const prefix = `${y}-${String(m + 1).padStart(2, '0')}-`;
       const map = {};
@@ -961,19 +1175,19 @@
       });
 
       document.getElementById('statsCards').innerHTML = `
-        <div class="stat-box"><div class="num">${totalHours}h</div><div class="lbl">總工時</div></div>
-        <div class="stat-box"><div class="num">${workDays}</div><div class="lbl">出勤班次</div></div>
-        <div class="stat-box"><div class="num">${restDays}</div><div class="lbl">休息日</div></div>
-        <div class="stat-box"><div class="num">${holidayDays}</div><div class="lbl">例假日</div></div>
+        <div class="stat-box"><div class="num">${totalHours}h</div><div class="lbl">${t().totalHours}</div></div>
+        <div class="stat-box"><div class="num">${workDays}</div><div class="lbl">${t().workShifts}</div></div>
+        <div class="stat-box"><div class="num">${restDays}</div><div class="lbl">${t().restDays}</div></div>
+        <div class="stat-box"><div class="num">${holidayDays}</div><div class="lbl">${t().holidayDays}</div></div>
       `;
 
       const tbody = document.getElementById('statsTableBody');
       tbody.innerHTML = Object.values(map).map(row => `
-        <tr><td>${row.shift.name}</td><td>${row.days}</td><td>${row.hours}h</td></tr>
-      `).join('') || '<tr><td colspan="3" class="note">本月尚無排班資料</td></tr>';
+        <tr><td>${shiftLabel(row.shift)}</td><td>${row.days}</td><td>${row.hours}h</td></tr>
+      `).join('') || `<tr><td colspan="3" class="note">${t().noStats}</td></tr>`;
     }
 
-    // Export / Import
+    // Export / Import / Reset
     function downloadFile(filename, content, mime) {
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
@@ -994,14 +1208,12 @@
       const parsed = JSON.parse(await file.text());
       state = { ...state, ...parsed };
       saveState();
-      applyTheme();
-      updateCompareBtn();
-      renderCalendar();
+      applyLanguage();
     });
 
     document.getElementById('exportCsvBtn').addEventListener('click', () => {
       const g = state.currentGroup;
-      const rows = [['日期', '組別', '國定假日/補班', '班次代碼', '班次名稱', '工時']];
+      const rows = [['Date', 'Group', 'Holiday', 'Code', 'Shift', 'Hours']];
       Object.keys(state.schedules[g] || {}).sort().forEach(dateStr => {
         const hol = getHolidayInfo(dateStr)?.name || '';
         state.schedules[g][dateStr].forEach(id => {
@@ -1019,23 +1231,21 @@
       Object.keys(state.schedules[g] || {}).sort().forEach(dateStr => {
         const ids = state.schedules[g][dateStr];
         const hol = getHolidayInfo(dateStr);
-        const summary = `[${g}組] ${ids.map(id => getShift(id).name).join(' / ')}${hol ? ` (${hol.name})` : ''}`;
+        const summary = `[${g}] ${ids.map(id => getShift(id).name).join(' / ')}${hol ? ` (${hol.name})` : ''}`;
         const compact = dateStr.replace(/-/g, '');
         lines.push(
-          'BEGIN:VEVENT',
-          `UID:${g}-${compact}@shift-helper`,
-          `DTSTART;VALUE=DATE:${compact}`,
-          `SUMMARY:${summary}`,
-          'BEGIN:VALARM',
-          'ACTION:DISPLAY',
-          'DESCRIPTION:排班提醒',
-          'TRIGGER:-PT30M',
-          'END:VALARM',
-          'END:VEVENT'
+          'BEGIN:VEVENT', `UID:${g}-${compact}@shift-helper`, `DTSTART;VALUE=DATE:${compact}`, `SUMMARY:${summary}`,
+          'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Shift Reminder', 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT'
         );
       });
       lines.push('END:VCALENDAR');
       downloadFile(`shift-${g}.ics`, lines.join('\r\n'), 'text/calendar;charset=utf-8;');
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      if (!confirm(t().resetConfirm)) return;
+      ['shift_helper_abcd_v3', 'shift_helper_abcd_v2', 'shift_helper_abcd_v1'].forEach(k => localStorage.removeItem(k));
+      location.reload();
     });
 
     // PWA Install prompt & Service Worker
@@ -1061,10 +1271,7 @@
     }
 
     // Init
-    applyTheme();
-    updateCompareBtn();
-    populateCycleSelects();
-    renderCalendar();
+    applyLanguage();
   </script>
 </body>
 </html>

@@ -1,14 +1,21 @@
-const CACHE_NAME = 'shift-helper-v3';
+const CACHE_NAME = 'shift-helper-v4';
 const ASSETS = [
   './',
-  './排班助手.html',
+  './index.html',
   './manifest.json',
-  './Calendar.png'
+  './Calendar.png',
+  encodeURI('./排班助手qrcode.png')
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        ASSETS.map((asset) =>
+          cache.add(asset).catch(() => null)
+        )
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -42,7 +49,12 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match('./排班助手.html'))
+        caches.match(event.request).then(
+          (cached) =>
+            cached ||
+            caches.match('./index.html') ||
+            new Response('Offline', { status: 503, statusText: 'Service Unavailable' })
+        )
       )
   );
 });

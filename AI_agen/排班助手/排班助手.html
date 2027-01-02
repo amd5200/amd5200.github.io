@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>排班助手 — A/B/C/D 做2休2 PWA</title>
 
-  <!-- 圖標與 PWA 設定（同根目錄需有 Calendar.png、manifest.json、sw.js） -->
+  <!-- 圖標與 PWA 設定（同根目錄需有 Calendar.png、排班助手qrcode.png、manifest.json、sw.js） -->
   <link rel="icon" type="image/png" href="./Calendar.png" />
   <link rel="apple-touch-icon" href="./Calendar.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -278,7 +278,10 @@
       gap: 10px;
       padding: 12px 0;
     }
-    .qr-wrap canvas {
+    .qr-wrap img {
+      width: 240px;
+      height: 240px;
+      object-fit: contain;
       background: #ffffff;
       padding: 10px;
       border-radius: 10px;
@@ -507,10 +510,11 @@
   <dialog id="qrDialog">
     <h3 id="qrTitle">分享排班助手</h3>
     <div class="qr-wrap">
-      <canvas id="qrCanvas" width="220" height="220"></canvas>
+      <img id="qrImage" src="./排班助手qrcode.png" alt="排班助手 QR Code" />
       <div class="share-url" id="shareUrlText"></div>
     </div>
     <div class="toolbar" style="justify-content:flex-end; margin-top:8px;">
+      <a class="btn-link" id="openQrImgBtn" href="./排班助手qrcode.png" target="_blank" rel="noopener noreferrer" data-i18n="openQrImg">開啟 QR 圖檔</a>
       <button id="copyUrlBtn" class="primary" type="button" data-i18n="copyLink">複製連結</button>
       <button id="closeQrBtn" type="button" data-i18n="close">關閉</button>
     </div>
@@ -518,6 +522,7 @@
 
   <script>
     const SHARE_URL = 'https://amd5200.github.io/AI_agen/排班助手/排班助手.html';
+    const QR_IMAGE_URL = encodeURI('./排班助手qrcode.png');
     const README_URL = 'https://github.com/amd5200/amd5200.github.io/tree/main/AI_agen/%E6%8E%92%E7%8F%AD%E5%8A%A9%E6%89%8B';
     const STORAGE_KEY = 'shift_helper_abcd_v3';
     const GROUPS = ['A', 'B', 'C', 'D'];
@@ -611,7 +616,7 @@
         dialogTitle: (g, d) => `${g} 組 — ${d}`, noShift: '尚無班次', dialogAddTip: '點擊下方班次加入當日：',
         customHolidayLbl: '自訂國定假日 / 補班日標記', customHolidayPh: '例如：公司補班 / 特殊假',
         markBtn: '標記', unmarkBtn: '移除標記', clearDay: '清空當日班次', close: '關閉',
-        qrTitle: '分享排班助手', copyLink: '複製連結', copied: '已複製連結',
+        qrTitle: '分享排班助手', openQrImg: '開啟 QR 圖檔', copyLink: '複製連結', copied: '已複製連結',
         resetConfirm: '確定要清除所有排班資料、自訂班次與假日標記，並恢復預設值嗎？'
       },
       en: {
@@ -646,7 +651,7 @@
         dialogTitle: (g, d) => `Group ${g} — ${d}`, noShift: 'No shifts', dialogAddTip: 'Click to add shift:',
         customHolidayLbl: 'Custom Holiday / Makeup Mark', customHolidayPh: 'e.g. Company Makeup / Special Off',
         markBtn: 'Mark', unmarkBtn: 'Remove', clearDay: 'Clear Day', close: 'Close',
-        qrTitle: 'Share Shift Helper', copyLink: 'Copy Link', copied: 'Copied!',
+        qrTitle: 'Share Shift Helper', openQrImg: 'Open QR Image', copyLink: 'Copy Link', copied: 'Copied!',
         resetConfirm: 'Clear all schedules, custom shifts, and holiday marks and restore defaults?'
       }
     };
@@ -726,6 +731,8 @@
       document.getElementById('installBtn').textContent = dict.install;
       document.getElementById('customHolidayName').placeholder = dict.customHolidayPh;
       document.getElementById('qrTitle').textContent = dict.qrTitle;
+      document.getElementById('qrImage').src = QR_IMAGE_URL;
+      document.getElementById('openQrImgBtn').href = QR_IMAGE_URL;
       document.getElementById('shareUrlText').textContent = SHARE_URL;
 
       document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -809,54 +816,10 @@
       renderCalendar();
     });
 
-    // QR Code generator (deterministic matrix canvas renderer for sharing URL)
+    // QR Code Dialog
     const qrDialog = document.getElementById('qrDialog');
-    function drawQrMatrix(canvas, text) {
-      const ctx = canvas.getContext('2d');
-      const size = 25;
-      const cell = Math.floor(canvas.width / size);
-      const offset = Math.floor((canvas.width - size * cell) / 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const grid = Array.from({ length: size }, () => Array(size).fill(false));
-      const drawFinder = (r0, c0) => {
-        for (let r = 0; r < 7; r++) {
-          for (let c = 0; c < 7; c++) {
-            const border = r === 0 || r === 6 || c === 0 || c === 6;
-            const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-            grid[r0 + r][c0 + c] = border || center;
-          }
-        }
-      };
-      drawFinder(0, 0);
-      drawFinder(0, size - 7);
-      drawFinder(size - 7, 0);
-
-      let hash = 2166136261;
-      for (let i = 0; i < text.length; i++) {
-        hash ^= text.charCodeAt(i);
-        hash = Math.imul(hash, 16777619);
-      }
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          const inFinder = (r < 8 && c < 8) || (r < 8 && c >= size - 8) || (r >= size - 8 && c < 8);
-          if (inFinder) continue;
-          const v = ((hash >>> ((r * size + c) % 24)) ^ (r * 31 + c * 17 + text.charCodeAt((r + c) % text.length))) & 1;
-          grid[r][c] = v === 1;
-        }
-      }
-
-      ctx.fillStyle = '#0f172a';
-      for (let r = 0; r < size; r++) {
-        for (let c = 0; c < size; c++) {
-          if (grid[r][c]) ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
-        }
-      }
-    }
-
     document.getElementById('qrBtn').addEventListener('click', () => {
-      drawQrMatrix(document.getElementById('qrCanvas'), SHARE_URL);
+      document.getElementById('qrImage').src = QR_IMAGE_URL;
       qrDialog.showModal();
     });
     document.getElementById('closeQrBtn').addEventListener('click', () => qrDialog.close());
