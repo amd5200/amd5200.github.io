@@ -440,6 +440,7 @@
         </label>
         <button id="exportCsvBtn" type="button">匯出目前組別 CSV</button>
         <button id="exportIcsBtn" class="primary" type="button">匯出 .ics 行事曆（含提醒）</button>
+        <button id="resetAllBtn" class="danger" type="button">恢復預設值</button>
       </div>
       <p class="note">所有排班資料與自訂假日皆保存在本機 <code>localStorage</code>。若要安裝成 App，請透過 HTTPS 或 localhost 開啟本頁。</p>
     </section>
@@ -973,7 +974,7 @@
       `).join('') || '<tr><td colspan="3" class="note">本月尚無排班資料</td></tr>';
     }
 
-    // Export / Import
+    // Export / Import / Reset
     function downloadFile(filename, content, mime) {
       const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
@@ -1036,6 +1037,13 @@
       });
       lines.push('END:VCALENDAR');
       downloadFile(`shift-${g}.ics`, lines.join('\r\n'), 'text/calendar;charset=utf-8;');
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      if (!confirm('確定要清除所有排班資料、自訂班次與假日標記，並恢復預設值嗎？')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem('shift_helper_abcd_v1');
+      location.reload();
     });
 
     // PWA Install prompt & Service Worker
